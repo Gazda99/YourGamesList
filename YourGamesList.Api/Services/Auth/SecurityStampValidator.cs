@@ -58,7 +58,7 @@ public class SecurityStampValidator : ISecurityStampValidator
 
         if (!string.Equals(currentStamp, tokenStamp, StringComparison.Ordinal))
         {
-            _logger.LogInformation("Token security stamp is stale for user {UserId}.", userId);
+            _logger.LogInformation("Token security stamp is not matching for user {UserId}.", userId);
             return false;
         }
 

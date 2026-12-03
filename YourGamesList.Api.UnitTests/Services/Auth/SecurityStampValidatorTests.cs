@@ -63,7 +63,7 @@ public class SecurityStampValidatorTests
 
         //ASSERT
         Assert.That(res, Is.False);
-        _logger.ReceivedLog(LogLevel.Information, $"Token security stamp is stale for user {user.Id}.");
+        _logger.ReceivedLog(LogLevel.Information, $"Token security stamp is not matching for user {user.Id}.");
     }
 
     [Test]
