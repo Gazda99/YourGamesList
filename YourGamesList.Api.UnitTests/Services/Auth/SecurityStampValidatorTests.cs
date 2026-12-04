@@ -97,6 +97,24 @@ public class SecurityStampValidatorTests
         _logger.ReceivedLog(LogLevel.Information, $"User {userId} from token no longer exists.");
     }
 
+    [TestCase(UserStatus.Pending)]
+    [TestCase(UserStatus.Inactive)]
+    [TestCase(UserStatus.ToBeRemoved)]
+    public async Task IsValid_UserNotActive_ReturnsFalse(UserStatus status)
+    {
+        //ARRANGE
+        var user = await AddUser(Stamp, status);
+        var principal = CreatePrincipal(user.Id.ToString(), Stamp);
+        var validator = CreateValidator();
+
+        //ACT
+        var res = await validator.IsValid(principal);
+
+        //ASSERT
+        Assert.That(res, Is.False);
+        _logger.ReceivedLog(LogLevel.Information, $"User {user.Id} is not active ({status}).");
+    }
+
     [TestCase(null)]
     [TestCase("")]
     [TestCase("   ")]
@@ -132,7 +150,7 @@ public class SecurityStampValidatorTests
         _logger.ReceivedLog(LogLevel.Information, $"Token has missing or invalid {JwtCustomClaimNames.UserId} claim.");
     }
 
-    private async Task<User> AddUser(string securityStamp)
+    private async Task<User> AddUser(string securityStamp, UserStatus status = UserStatus.Active)
     {
         var user = new User
         {
@@ -144,7 +162,7 @@ public class SecurityStampValidatorTests
             SecurityStamp = securityStamp,
             CreatedAt = DateTimeOffset.UtcNow,
             DateOfBirth = new DateOnly(2000, 1, 1),
-            UserStatus = UserStatus.Active
+            UserStatus = status
         };
         await _dbContext.Users.AddAsync(user);
         await _dbContext.SaveChangesAsync();

@@ -160,14 +160,15 @@ public class UserAuthControllerTests
         Assert.That(statusCodeResult.StatusCode, Is.EqualTo(StatusCodes.Status404NotFound));
     }
 
-    [Test]
-    public async Task Login_UserNotActiveEmailActivation_ReturnsForbidden()
+    [TestCase(UserAuthError.UserNotActiveEmailActivation)]
+    [TestCase(UserAuthError.UserNotActive)]
+    public async Task Login_UserNotActive_ReturnsForbidden(UserAuthError userAuthError)
     {
         //ARRANGE
         var request = _fixture.Create<UserLoginRequest>();
-        var serviceResult = CombinedResult<string, UserAuthError>.Failure(UserAuthError.UserNotActiveEmailActivation);
+        var serviceResult = CombinedResult<string, UserAuthError>.Failure(userAuthError);
         var error = _fixture.Create<Error>();
-        _domainErrorMapper.Map(UserAuthError.UserNotActiveEmailActivation).Returns(error);
+        _domainErrorMapper.Map(userAuthError).Returns(error);
 
         _userManagerService.Login(Arg.Any<UserLoginParams>()).Returns(serviceResult);
 

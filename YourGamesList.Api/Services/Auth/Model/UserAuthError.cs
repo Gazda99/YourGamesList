@@ -7,6 +7,7 @@ public enum UserAuthError
     UnauthorizedUser,
     ForbiddenUser,
     UserNotActiveEmailActivation,
+    UserNotActive,
 
     #region Email
 
