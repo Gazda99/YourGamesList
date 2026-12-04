@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using YourGamesList.Api.Model;
 using YourGamesList.Api.Model.Requests.Lists;
 using YourGamesList.Contracts.Dto;
@@ -13,6 +13,7 @@ public class AddGameListEntryParams
     public required long IgdbId { get; set; }
     public string? Description { get; set; }
     public byte? Rating { get; set; }
+    public bool IsStarred { get; set; }
 }
 
 public static class AddGameListEntryParamsMappingExtensions
@@ -26,7 +27,8 @@ public static class AddGameListEntryParamsMappingExtensions
             CompletionStatus = request.Body.CompletionStatus,
             IgdbId = request.Body.IgdbId,
             Description = request.Body.Description,
-            Rating = request.Body.Rating
+            Rating = request.Body.Rating,
+            IsStarred = request.Body.IsStarred
         };
     }
 }

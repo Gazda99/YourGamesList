@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Text.Json;
 using FluentValidation.TestHelper;
 using Microsoft.Extensions.Options;
@@ -193,6 +193,53 @@ public class UpdateGameListEntryRequestTests
         Assert.That(result.IsValid, Is.False);
         result.ShouldHaveValidationErrorFor(x => x.Body.Rating)
             .WithErrorCode(ErrorCodes.Lists.InvalidGameListEntryRating);
+    }
+
+    [Test]
+    public void Validate_NullStarred_IsInvalid()
+    {
+        //ARRANGE
+        var request = new UpdateGameListEntryRequest
+        {
+            UserInformation = CreateUserInformation(),
+            ListId = Guid.NewGuid(),
+            EntryId = Guid.NewGuid(),
+            Body = new UpdateGameListEntryRequestBody
+            {
+                IsStarred = Optional<bool?>.Some(null)
+            }
+        };
+
+        //ACT
+        var result = CreateValidator().TestValidate(request);
+
+        //ASSERT
+        Assert.That(result.IsValid, Is.False);
+        result.ShouldHaveValidationErrorFor(x => x.Body.IsStarred)
+            .WithErrorCode(ErrorCodes.Lists.InvalidGameListEntryStarred);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Validate_BooleanStarred_IsValid(bool isStarred)
+    {
+        //ARRANGE
+        var request = new UpdateGameListEntryRequest
+        {
+            UserInformation = CreateUserInformation(),
+            ListId = Guid.NewGuid(),
+            EntryId = Guid.NewGuid(),
+            Body = new UpdateGameListEntryRequestBody
+            {
+                IsStarred = Optional<bool?>.Some(isStarred)
+            }
+        };
+
+        //ACT
+        var result = CreateValidator().TestValidate(request);
+
+        //ASSERT
+        Assert.That(result.IsValid, Is.True);
     }
 
     private static UserInformationToken CreateUserInformation() => new()

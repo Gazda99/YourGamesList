@@ -181,6 +181,53 @@ public class UpdateListRequestTests
     }
 
     [Test]
+    public void Validate_NullStarred_ReturnsValidationError()
+    {
+        //ARRANGE
+        var request = CreateRequest(new UpdateListRequestBody
+        {
+            IsStarred = Optional<bool?>.Some(null)
+        });
+
+        //ACT
+        var result = CreateValidator().TestValidate(request);
+
+        //ASSERT
+        Assert.That(result.IsValid, Is.False);
+        result.ShouldHaveValidationErrorFor(x => x.Body.IsStarred)
+            .WithErrorCode(ErrorCodes.Lists.InvalidListStarred);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Validate_BooleanStarred_ReturnsValid(bool isStarred)
+    {
+        //ARRANGE
+        var request = CreateRequest(new UpdateListRequestBody
+        {
+            IsStarred = Optional<bool?>.Some(isStarred)
+        });
+
+        //ACT
+        var result = CreateValidator().TestValidate(request);
+
+        //ASSERT
+        Assert.That(result.IsValid, Is.True);
+    }
+
+    [Test]
+    public void ToParams_MapsStarredOnlyWhenSupplied()
+    {
+        //ARRANGE
+        var omitted = CreateRequest(new UpdateListRequestBody());
+        var starred = CreateRequest(new UpdateListRequestBody { IsStarred = Optional<bool?>.Some(true) });
+
+        //ACT & ASSERT
+        Assert.That(omitted.ToParams().IsStarred, Is.Null);
+        Assert.That(starred.ToParams().IsStarred, Is.True);
+    }
+
+    [Test]
     public void ToParams_TracksOmittedAndExplicitNullDescription()
     {
         //ARRANGE

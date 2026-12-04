@@ -10,7 +10,8 @@ http:
     type: json
     data: |-
       {
-        "isPrivate": false
+        "isPrivate": false,
+        "isStarred": true
       }
   auth: inherit
 

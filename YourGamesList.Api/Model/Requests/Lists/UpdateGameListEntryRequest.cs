@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
@@ -58,6 +58,12 @@ public class UpdateGameListEntryRequestValidator : AbstractValidator<UpdateGameL
                     .When(x => x.Rating.HasValue)
                     .WithErrorCode(ErrorCodes.Lists.InvalidGameListEntryRating)
                     .WithMessage($"Rating must be between {minimumRating} and {maximumRating}, or null.");
+
+                body.RuleFor(x => x.IsStarred)
+                    .Must(isStarred => isStarred.Value.HasValue)
+                    .When(x => x.IsStarred.HasValue)
+                    .WithErrorCode(ErrorCodes.Lists.InvalidGameListEntryStarred)
+                    .WithMessage("IsStarred must be a boolean.");
             });
 
         RuleFor(x => x.UserInformation)

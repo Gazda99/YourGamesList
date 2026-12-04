@@ -7,6 +7,7 @@ public class AddListParams
 {
     public required UserInformationToken UserInformation { get; set; }
     public required string Name { get; set; }
+    public bool IsStarred { get; set; }
 }
 
 public static class AddListParamsMappingExtensions
@@ -16,7 +17,8 @@ public static class AddListParamsMappingExtensions
         return new AddListParams
         {
             UserInformation = request.UserInformation,
-            Name = request.Body.Name.Trim()
+            Name = request.Body.Name.Trim(),
+            IsStarred = request.Body.IsStarred
         };
     }
 }

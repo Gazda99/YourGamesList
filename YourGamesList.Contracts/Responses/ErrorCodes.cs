@@ -48,6 +48,7 @@ public static class ErrorCodes
         public const string InvalidListName = "InvalidListName";
         public const string InvalidListDescription = "InvalidListDescription";
         public const string InvalidListPrivacy = "InvalidListPrivacy";
+        public const string InvalidListStarred = "InvalidListStarred";
         public const string ListNotFound = "ListNotFound";
         public const string ListCannotBeDeleted = "ListCannotBeDeleted";
         public const string ListCannotBeEdited = "ListCannotBeEdited";
@@ -57,6 +58,7 @@ public static class ErrorCodes
         public const string InvalidGameListEntryIgdbId = "InvalidGameListEntryIgdbId";
         public const string InvalidGameListEntryDescription = "InvalidGameListEntryDescription";
         public const string InvalidGameListEntryRating = "InvalidGameListEntryRating";
+        public const string InvalidGameListEntryStarred = "InvalidGameListEntryStarred";
         public const string InvalidListSearchCriteria = "InvalidListSearchCriteria";
         public const string InvalidTransferTargetList = "InvalidTransferTargetList";
         public const string OwnershipInfoNotFound = "OwnershipInfoNotFound";

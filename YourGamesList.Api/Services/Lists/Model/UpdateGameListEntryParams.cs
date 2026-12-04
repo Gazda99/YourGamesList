@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using YourGamesList.Api.Model;
 using YourGamesList.Api.Model.Requests.Lists;
 using YourGamesList.Contracts;
@@ -14,6 +14,7 @@ public class UpdateGameListEntryParams
     public Optional<CompletionStatusDto?> CompletionStatus { get; set; }
     public Optional<string?> Description { get; set; }
     public Optional<byte?> Rating { get; set; }
+    public Optional<bool?> IsStarred { get; set; }
 }
 
 public static class UpdateGameListEntryParamsMappingExtensions
@@ -27,7 +28,8 @@ public static class UpdateGameListEntryParamsMappingExtensions
             Id = request.EntryId,
             CompletionStatus = request.Body.CompletionStatus,
             Description = request.Body.Description,
-            Rating = request.Body.Rating
+            Rating = request.Body.Rating,
+            IsStarred = request.Body.IsStarred
         };
     }
 }

@@ -1601,6 +1601,251 @@ public class ListsManagerServiceTests
 
     #endregion
 
+    #region Starred
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Create_IsStarredSupplied_StoresIt(bool isStarred)
+    {
+        var user = CreateUser();
+        _dbContext.Users.Add(user);
+        await _dbContext.SaveChangesAsync();
+
+        var result = await CreateService().Create(new AddListParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            Name = "Collection",
+            IsStarred = isStarred
+        });
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That((await _dbContext.GamesLists.SingleAsync()).IsStarred, Is.EqualTo(isStarred));
+    }
+
+    [Test]
+    public async Task Update_StarEditableList_StarsAndSetsModifiedAt()
+    {
+        var user = CreateUser();
+        var list = CreateList(user, "Collection");
+        _dbContext.GamesLists.Add(list);
+        await _dbContext.SaveChangesAsync();
+        var modifiedAt = DateTimeOffset.UtcNow.AddMinutes(1);
+        _timeProvider.SetUtcNow(modifiedAt);
+
+        var result = await CreateService().Update(new UpdateListParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            Id = list.Id,
+            IsStarred = true
+        });
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(list.IsStarred, Is.True);
+        Assert.That(list.ModifiedAt, Is.EqualTo(modifiedAt));
+    }
+
+    [Test]
+    public async Task Update_StarNonEditableList_IsAllowed()
+    {
+        var user = CreateUser();
+        var list = CreateList(user, "Wishlist", editable: false);
+        _dbContext.GamesLists.Add(list);
+        await _dbContext.SaveChangesAsync();
+
+        var result = await CreateService().Update(new UpdateListParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            Id = list.Id,
+            IsStarred = true
+        });
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(list.IsStarred, Is.True);
+    }
+
+    [Test]
+    public async Task Update_StarAndRenameNonEditableList_ReturnsCannotBeEditedAndChangesNothing()
+    {
+        var user = CreateUser();
+        var list = CreateList(user, "Wishlist", editable: false);
+        _dbContext.GamesLists.Add(list);
+        await _dbContext.SaveChangesAsync();
+
+        var result = await CreateService().Update(new UpdateListParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            Id = list.Id,
+            Name = "New name",
+            IsStarred = true
+        });
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(ListsError.ListCannotBeEdited));
+        Assert.That(list.IsStarred, Is.False);
+        Assert.That(list.Name, Is.EqualTo("Wishlist"));
+    }
+
+    [Test]
+    public async Task Update_StarredUnchanged_DoesNotTouchModifiedAt()
+    {
+        var user = CreateUser();
+        var list = CreateList(user, "Collection");
+        list.IsStarred = true;
+        _dbContext.GamesLists.Add(list);
+        await _dbContext.SaveChangesAsync();
+
+        var result = await CreateService().Update(new UpdateListParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            Id = list.Id,
+            IsStarred = true
+        });
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(list.ModifiedAt, Is.Null);
+    }
+
+    [Test]
+    public async Task Update_UnstarList_ClearsFlag()
+    {
+        var user = CreateUser();
+        var list = CreateList(user, "Collection");
+        list.IsStarred = true;
+        _dbContext.GamesLists.Add(list);
+        await _dbContext.SaveChangesAsync();
+
+        var result = await CreateService().Update(new UpdateListParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            Id = list.Id,
+            IsStarred = false
+        });
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(list.IsStarred, Is.False);
+    }
+
+    [Test]
+    public async Task Get_ReturnsStarredFlagsOfListAndEntries()
+    {
+        var user = CreateUser();
+        var list = CreateList(user, "Collection");
+        list.IsStarred = true;
+        var starredEntry = CreateEntry(list, 1);
+        starredEntry.IsStarred = true;
+        CreateEntry(list, 2);
+        _dbContext.GamesLists.Add(list);
+        await _dbContext.SaveChangesAsync();
+
+        var result = await CreateService().Get(new GetListParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            GamesListId = list.Id
+        });
+
+        Assert.That(result.Value!.IsStarred, Is.True);
+        Assert.That(result.Value.GameListEntries.Single(e => e.IgdbId == 1).IsStarred, Is.True);
+        Assert.That(result.Value.GameListEntries.Single(e => e.IgdbId == 2).IsStarred, Is.False);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task AddGameListEntry_IsStarredSupplied_StoresIt(bool isStarred)
+    {
+        var user = CreateUser();
+        var list = CreateList(user, "Collection");
+        _dbContext.GamesLists.Add(list);
+        await _dbContext.SaveChangesAsync();
+
+        var result = await CreateService().AddGameListEntry(new AddGameListEntryParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            GamesListId = list.Id,
+            CompletionStatus = CompletionStatusDto.Played,
+            IgdbId = 123,
+            IsStarred = isStarred
+        });
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That((await _dbContext.GameListEntries.SingleAsync()).IsStarred, Is.EqualTo(isStarred));
+    }
+
+    [Test]
+    public async Task UpdateGameListEntry_Star_StarsAndSetsModifiedAtLeavingOtherFields()
+    {
+        var user = CreateUser();
+        var list = CreateList(user, "Wishlist", editable: false);
+        var entry = CreateEntry(list, 123);
+        entry.Rating = 4;
+        _dbContext.GamesLists.Add(list);
+        await _dbContext.SaveChangesAsync();
+        var modifiedAt = DateTimeOffset.UtcNow.AddMinutes(1);
+        _timeProvider.SetUtcNow(modifiedAt);
+
+        var result = await CreateService().UpdateGameListEntry(new UpdateGameListEntryParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            GamesListId = list.Id,
+            Id = entry.Id,
+            IsStarred = Optional<bool?>.Some(true)
+        });
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(entry.IsStarred, Is.True);
+        Assert.That(entry.Rating, Is.EqualTo(4));
+        Assert.That(entry.ModifiedAt, Is.EqualTo(modifiedAt));
+    }
+
+    [Test]
+    public async Task UpdateGameListEntry_StarredUnchanged_DoesNotTouchModifiedAt()
+    {
+        var user = CreateUser();
+        var list = CreateList(user, "Collection");
+        var entry = CreateEntry(list, 123);
+        _dbContext.GamesLists.Add(list);
+        await _dbContext.SaveChangesAsync();
+
+        var result = await CreateService().UpdateGameListEntry(new UpdateGameListEntryParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            GamesListId = list.Id,
+            Id = entry.Id,
+            IsStarred = Optional<bool?>.Some(false)
+        });
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(entry.ModifiedAt, Is.Null);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task TransferGameListEntry_KeepsStarredFlag(bool move)
+    {
+        var user = CreateUser();
+        var source = CreateList(user, "Source");
+        var target = CreateList(user, "Target");
+        var entry = CreateEntry(source, 123);
+        entry.IsStarred = true;
+        _dbContext.GamesLists.AddRange(source, target);
+        await _dbContext.SaveChangesAsync();
+
+        var result = await CreateService().TransferGameListEntry(new TransferGameListEntryParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            GamesListId = source.Id,
+            Id = entry.Id,
+            TargetGamesListId = target.Id,
+            Move = move
+        });
+
+        Assert.That(result.IsSuccess, Is.True);
+        var transferred = await _dbContext.GameListEntries.SingleAsync(x => x.Id == result.Value);
+        Assert.That(transferred.GamesListId, Is.EqualTo(target.Id));
+        Assert.That(transferred.IsStarred, Is.True);
+    }
+
+    #endregion
+
     #region Games
 
     [Test]

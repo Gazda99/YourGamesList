@@ -11,6 +11,7 @@ public class GamesListDto
     public DateTimeOffset? ModifiedAt { get; set; }
     public required bool Editable { get; set; }
     public required bool IsPrivate { get; set; }
+    public required bool IsStarred { get; set; }
     public required string Name { get; set; }
     public List<GamesListEntryDto> GameListEntries { get; set; } = [];
 }

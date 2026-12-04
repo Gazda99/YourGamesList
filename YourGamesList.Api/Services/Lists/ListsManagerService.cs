@@ -146,6 +146,7 @@ public class ListsManagerService : IListsManagerService
             CreatedAt = _timeProvider.GetUtcNow(),
             Editable = true,
             IsPrivate = true,
+            IsStarred = addListParams.IsStarred,
             Name = addListParams.Name,
             NormalizedName = normalizedName,
             User = user
@@ -199,13 +200,16 @@ public class ListsManagerService : IListsManagerService
         var nameChanged = updateListParams.Name != null && updateListParams.Name != gamesList.Name;
         var descriptionChanged = updateListParams.HasDescription && updateListParams.Description != gamesList.Description;
         var privacyChanged = updateListParams.IsPrivate.HasValue && updateListParams.IsPrivate.Value != gamesList.IsPrivate;
+        var starredChanged = updateListParams.IsStarred.HasValue && updateListParams.IsStarred.Value != gamesList.IsStarred;
+        var protectedFieldChanged = nameChanged || descriptionChanged || privacyChanged;
 
-        if (!nameChanged && !descriptionChanged && !privacyChanged)
+        if (!protectedFieldChanged && !starredChanged)
         {
             return ErrorResult<ListsError>.Success();
         }
 
-        if (!gamesList.Editable)
+        // Starring is a personal marker and is allowed on protected lists; name, description and privacy are not.
+        if (protectedFieldChanged && !gamesList.Editable)
         {
             _logger.LogInformation("Cannot edit protected list {GamesListId}.", updateListParams.Id);
             return ErrorResult<ListsError>.Failure(ListsError.ListCannotBeEdited);
@@ -238,6 +242,11 @@ public class ListsManagerService : IListsManagerService
         if (privacyChanged)
         {
             gamesList.IsPrivate = updateListParams.IsPrivate!.Value;
+        }
+
+        if (starredChanged)
+        {
+            gamesList.IsStarred = updateListParams.IsStarred!.Value;
         }
 
         gamesList.ModifiedAt = _timeProvider.GetUtcNow();
@@ -376,6 +385,7 @@ public class ListsManagerService : IListsManagerService
             Description = addParams.Description,
             IgdbId = addParams.IgdbId,
             Rating = addParams.Rating,
+            IsStarred = addParams.IsStarred,
             GamesListId = gamesList.Id
         };
 
@@ -429,8 +439,9 @@ public class ListsManagerService : IListsManagerService
             updateParams.CompletionStatus.HasValue && updateParams.CompletionStatus.Value != entry.CompletionStatus.ToDto();
         var descriptionChanged = updateParams.Description.HasValue && updateParams.Description.Value != entry.Description;
         var ratingChanged = updateParams.Rating.HasValue && updateParams.Rating.Value != entry.Rating;
+        var starredChanged = updateParams.IsStarred.HasValue && updateParams.IsStarred.Value != entry.IsStarred;
 
-        if (!completionStatusChanged && !descriptionChanged && !ratingChanged)
+        if (!completionStatusChanged && !descriptionChanged && !ratingChanged && !starredChanged)
         {
             return ErrorResult<ListsError>.Success();
         }
@@ -448,6 +459,11 @@ public class ListsManagerService : IListsManagerService
         if (ratingChanged)
         {
             entry.Rating = updateParams.Rating.Value;
+        }
+
+        if (starredChanged)
+        {
+            entry.IsStarred = updateParams.IsStarred.Value!.Value;
         }
 
         entry.ModifiedAt = _timeProvider.GetUtcNow();
@@ -529,6 +545,7 @@ public class ListsManagerService : IListsManagerService
             Description = entry.Description,
             IgdbId = entry.IgdbId,
             Rating = entry.Rating,
+            IsStarred = entry.IsStarred,
             GamesListId = transferParams.TargetGamesListId
         };
 
