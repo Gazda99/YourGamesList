@@ -1,5 +1,7 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using YourGamesList.Database.Entity;
 using YourGamesList.Database.Options;
@@ -35,7 +37,10 @@ public class YourGamesListDbContext : DbContext
                             ob.MigrationsAssembly(_yglOptions.Value.MigrationAssembly);
                         }
                     })
-                .UseSnakeCaseNamingConvention();
+                .UseSnakeCaseNamingConvention()
+                // EF logs every executed SQL command at Information, which floods the logs. Demote it to Debug;
+                // to see the SQL, set "Microsoft.EntityFrameworkCore.Database.Command": "Debug" in the Serilog MinimumLevel overrides.
+                .ConfigureWarnings(warnings => warnings.Log((RelationalEventId.CommandExecuted, LogLevel.Debug)));
         }
     }
 
