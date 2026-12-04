@@ -5,6 +5,7 @@ public static class ErrorCodes
     public static class General
     {
         public const string InternalServerError = "InternalServerError";
+        public const string ExternalServiceUnavailable = "ExternalServiceUnavailable";
     }
 
     public static class UserAuth
@@ -47,6 +48,7 @@ public static class ErrorCodes
         public const string InvalidListName = "InvalidListName";
         public const string InvalidListDescription = "InvalidListDescription";
         public const string InvalidListPrivacy = "InvalidListPrivacy";
+        public const string InvalidListStarred = "InvalidListStarred";
         public const string ListNotFound = "ListNotFound";
         public const string ListCannotBeDeleted = "ListCannotBeDeleted";
         public const string ListCannotBeEdited = "ListCannotBeEdited";
@@ -56,10 +58,21 @@ public static class ErrorCodes
         public const string InvalidGameListEntryIgdbId = "InvalidGameListEntryIgdbId";
         public const string InvalidGameListEntryDescription = "InvalidGameListEntryDescription";
         public const string InvalidGameListEntryRating = "InvalidGameListEntryRating";
+        public const string InvalidGameListEntryStarred = "InvalidGameListEntryStarred";
         public const string InvalidListSearchCriteria = "InvalidListSearchCriteria";
         public const string InvalidTransferTargetList = "InvalidTransferTargetList";
         public const string OwnershipInfoNotFound = "OwnershipInfoNotFound";
         public const string InvalidOwnershipInfoEmulation = "InvalidOwnershipInfoEmulation";
+        public const string GameNotFound = "GameNotFound";
+    }
+
+    public static class Games
+    {
+        public const string GameNotFound = "GameNotFound";
+        public const string InvalidIgdbId = "InvalidIgdbId";
+        public const string InvalidSearchTerm = "InvalidSearchTerm";
+        public const string InvalidSearchLimit = "InvalidSearchLimit";
+        public const string InvalidSearchOffset = "InvalidSearchOffset";
     }
 
     public static class Validation

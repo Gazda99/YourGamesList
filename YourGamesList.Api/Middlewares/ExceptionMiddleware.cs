@@ -40,6 +40,11 @@ public class ExceptionMiddleware
             context.Response.Clear();
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
         }
+        catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+        {
+            // The client disconnected (request cancellation token is passed down e.g. to IGDB calls). Nobody is listening, so no body is written.
+            _logger.LogInformation("Request {RequestPath} was cancelled by the client.", context.Request.Path.Value);
+        }
         catch (Exception exception)
         {
             // The UserInformationLoggingMiddleware scope is already disposed here, so the user id is logged explicitly.

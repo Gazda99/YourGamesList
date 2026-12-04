@@ -13,6 +13,7 @@ public class GamesListEntryDto
     public required Guid GamesListId { get; set; }
     public required long IgdbId { get; set; }
     public byte? Rating { get; set; }
+    public required bool IsStarred { get; set; }
     public List<OwnershipInfoDto> OwnershipInfos { get; set; }= [];
     public GameDto? Game { get; set; }
 }

@@ -51,6 +51,13 @@ public class CreateListRequestValidator : AbstractValidator<AddListRequest>
                     .WithErrorCode(ErrorCodes.Lists.ListNameTooLong)
                     .WithMessage($"List name must be no longer than {validatorOptions.Lists.MaximumListNameLength} characters.")
                     ;
+
+                // Same rule as PATCH /lists/{id} (UpdateListRequestValidator).
+                body.RuleFor(x => x.Description)
+                    .MaximumLength(500)
+                    .When(x => x.Description != null)
+                    .WithErrorCode(ErrorCodes.Lists.InvalidListDescription)
+                    .WithMessage("Description must be a string no longer than 500 characters, or null.");
             });
         
         RuleFor(x => x.UserInformation)

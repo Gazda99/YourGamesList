@@ -1,5 +1,7 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using FluentValidation.TestHelper;
 using Microsoft.EntityFrameworkCore;
@@ -8,13 +10,17 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using YourGamesList.Api.Model;
 using YourGamesList.Api.Model.Requests.Lists;
+using YourGamesList.Api.Services.Games;
+using YourGamesList.Api.Services.Games.Model;
 using YourGamesList.Api.Services.Lists;
 using YourGamesList.Api.Services.Lists.Model;
+using YourGamesList.Common;
 using YourGamesList.Contracts;
 using YourGamesList.Contracts.Dto;
 using YourGamesList.Contracts.Requests.Lists;
 using YourGamesList.Database;
 using YourGamesList.Database.Entity;
+using YourGamesList.TestsUtils;
 
 namespace YourGamesList.Api.UnitTests.Services.Lists;
 
@@ -23,12 +29,20 @@ public class ListsManagerServiceTests
     private ILogger<ListsManagerService> _logger = null!;
     private YourGamesListDbContext _dbContext = null!;
     private FakeTimeProvider _timeProvider = null!;
+    private IGamesService _gamesService = null!;
 
     [SetUp]
     public void SetUp()
     {
         _logger = Substitute.For<ILogger<ListsManagerService>>();
         _timeProvider = new FakeTimeProvider();
+
+        // By default IGDB knows every game but returns no details; tests that care about game data override this.
+        _gamesService = Substitute.For<IGamesService>();
+        _gamesService.GetByIds(Arg.Any<IEnumerable<long>>(), Arg.Any<CancellationToken>())
+            .Returns(new GamesLookup(new Dictionary<long, GameDto>(), IgdbFailed: false));
+        _gamesService.GetById(Arg.Any<GetGameParams>(), Arg.Any<CancellationToken>())
+            .Returns(x => CombinedResult<GameDto, GamesError>.Success(CreateGameDto(x.Arg<GetGameParams>().IgdbId)));
 
         var options = new DbContextOptionsBuilder<YourGamesListDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
@@ -1587,7 +1601,513 @@ public class ListsManagerServiceTests
 
     #endregion
 
-    private ListsManagerService CreateService() => new(_logger, _dbContext, _timeProvider);
+    #region Starred
+
+    [Test]
+    public async Task Create_DescriptionAndPublic_StoresThem()
+    {
+        var user = CreateUser();
+        _dbContext.Users.Add(user);
+        await _dbContext.SaveChangesAsync();
+
+        var result = await CreateService().Create(new AddListParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            Name = "Backlog",
+            Description = "Games to play next",
+            IsPrivate = false
+        });
+
+        var list = await _dbContext.GamesLists.SingleAsync();
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(list.Description, Is.EqualTo("Games to play next"));
+        Assert.That(list.IsPrivate, Is.False);
+        Assert.That(list.IsStarred, Is.False);
+        Assert.That(list.Editable, Is.True);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Create_IsStarredSupplied_StoresIt(bool isStarred)
+    {
+        var user = CreateUser();
+        _dbContext.Users.Add(user);
+        await _dbContext.SaveChangesAsync();
+
+        var result = await CreateService().Create(new AddListParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            Name = "Collection",
+            IsStarred = isStarred
+        });
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That((await _dbContext.GamesLists.SingleAsync()).IsStarred, Is.EqualTo(isStarred));
+    }
+
+    [Test]
+    public async Task Update_StarEditableList_StarsAndSetsModifiedAt()
+    {
+        var user = CreateUser();
+        var list = CreateList(user, "Collection");
+        _dbContext.GamesLists.Add(list);
+        await _dbContext.SaveChangesAsync();
+        var modifiedAt = DateTimeOffset.UtcNow.AddMinutes(1);
+        _timeProvider.SetUtcNow(modifiedAt);
+
+        var result = await CreateService().Update(new UpdateListParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            Id = list.Id,
+            IsStarred = true
+        });
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(list.IsStarred, Is.True);
+        Assert.That(list.ModifiedAt, Is.EqualTo(modifiedAt));
+    }
+
+    [Test]
+    public async Task Update_StarNonEditableList_IsAllowed()
+    {
+        var user = CreateUser();
+        var list = CreateList(user, "Wishlist", editable: false);
+        _dbContext.GamesLists.Add(list);
+        await _dbContext.SaveChangesAsync();
+
+        var result = await CreateService().Update(new UpdateListParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            Id = list.Id,
+            IsStarred = true
+        });
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(list.IsStarred, Is.True);
+    }
+
+    [Test]
+    public async Task Update_StarAndRenameNonEditableList_ReturnsCannotBeEditedAndChangesNothing()
+    {
+        var user = CreateUser();
+        var list = CreateList(user, "Wishlist", editable: false);
+        _dbContext.GamesLists.Add(list);
+        await _dbContext.SaveChangesAsync();
+
+        var result = await CreateService().Update(new UpdateListParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            Id = list.Id,
+            Name = "New name",
+            IsStarred = true
+        });
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(ListsError.ListCannotBeEdited));
+        Assert.That(list.IsStarred, Is.False);
+        Assert.That(list.Name, Is.EqualTo("Wishlist"));
+    }
+
+    [Test]
+    public async Task Update_StarredUnchanged_DoesNotTouchModifiedAt()
+    {
+        var user = CreateUser();
+        var list = CreateList(user, "Collection");
+        list.IsStarred = true;
+        _dbContext.GamesLists.Add(list);
+        await _dbContext.SaveChangesAsync();
+
+        var result = await CreateService().Update(new UpdateListParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            Id = list.Id,
+            IsStarred = true
+        });
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(list.ModifiedAt, Is.Null);
+    }
+
+    [Test]
+    public async Task Update_UnstarList_ClearsFlag()
+    {
+        var user = CreateUser();
+        var list = CreateList(user, "Collection");
+        list.IsStarred = true;
+        _dbContext.GamesLists.Add(list);
+        await _dbContext.SaveChangesAsync();
+
+        var result = await CreateService().Update(new UpdateListParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            Id = list.Id,
+            IsStarred = false
+        });
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(list.IsStarred, Is.False);
+    }
+
+    [Test]
+    public async Task Get_ReturnsStarredFlagsOfListAndEntries()
+    {
+        var user = CreateUser();
+        var list = CreateList(user, "Collection");
+        list.IsStarred = true;
+        var starredEntry = CreateEntry(list, 1);
+        starredEntry.IsStarred = true;
+        CreateEntry(list, 2);
+        _dbContext.GamesLists.Add(list);
+        await _dbContext.SaveChangesAsync();
+
+        var result = await CreateService().Get(new GetListParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            GamesListId = list.Id
+        });
+
+        Assert.That(result.Value!.IsStarred, Is.True);
+        Assert.That(result.Value.GameListEntries.Single(e => e.IgdbId == 1).IsStarred, Is.True);
+        Assert.That(result.Value.GameListEntries.Single(e => e.IgdbId == 2).IsStarred, Is.False);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task AddGameListEntry_IsStarredSupplied_StoresIt(bool isStarred)
+    {
+        var user = CreateUser();
+        var list = CreateList(user, "Collection");
+        _dbContext.GamesLists.Add(list);
+        await _dbContext.SaveChangesAsync();
+
+        var result = await CreateService().AddGameListEntry(new AddGameListEntryParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            GamesListId = list.Id,
+            CompletionStatus = CompletionStatusDto.Played,
+            IgdbId = 123,
+            IsStarred = isStarred
+        });
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That((await _dbContext.GameListEntries.SingleAsync()).IsStarred, Is.EqualTo(isStarred));
+    }
+
+    [Test]
+    public async Task UpdateGameListEntry_Star_StarsAndSetsModifiedAtLeavingOtherFields()
+    {
+        var user = CreateUser();
+        var list = CreateList(user, "Wishlist", editable: false);
+        var entry = CreateEntry(list, 123);
+        entry.Rating = 4;
+        _dbContext.GamesLists.Add(list);
+        await _dbContext.SaveChangesAsync();
+        var modifiedAt = DateTimeOffset.UtcNow.AddMinutes(1);
+        _timeProvider.SetUtcNow(modifiedAt);
+
+        var result = await CreateService().UpdateGameListEntry(new UpdateGameListEntryParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            GamesListId = list.Id,
+            Id = entry.Id,
+            IsStarred = Optional<bool?>.Some(true)
+        });
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(entry.IsStarred, Is.True);
+        Assert.That(entry.Rating, Is.EqualTo(4));
+        Assert.That(entry.ModifiedAt, Is.EqualTo(modifiedAt));
+    }
+
+    [Test]
+    public async Task UpdateGameListEntry_StarredUnchanged_DoesNotTouchModifiedAt()
+    {
+        var user = CreateUser();
+        var list = CreateList(user, "Collection");
+        var entry = CreateEntry(list, 123);
+        _dbContext.GamesLists.Add(list);
+        await _dbContext.SaveChangesAsync();
+
+        var result = await CreateService().UpdateGameListEntry(new UpdateGameListEntryParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            GamesListId = list.Id,
+            Id = entry.Id,
+            IsStarred = Optional<bool?>.Some(false)
+        });
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(entry.ModifiedAt, Is.Null);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task TransferGameListEntry_KeepsStarredFlag(bool move)
+    {
+        var user = CreateUser();
+        var source = CreateList(user, "Source");
+        var target = CreateList(user, "Target");
+        var entry = CreateEntry(source, 123);
+        entry.IsStarred = true;
+        _dbContext.GamesLists.AddRange(source, target);
+        await _dbContext.SaveChangesAsync();
+
+        var result = await CreateService().TransferGameListEntry(new TransferGameListEntryParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            GamesListId = source.Id,
+            Id = entry.Id,
+            TargetGamesListId = target.Id,
+            Move = move
+        });
+
+        Assert.That(result.IsSuccess, Is.True);
+        var transferred = await _dbContext.GameListEntries.SingleAsync(x => x.Id == result.Value);
+        Assert.That(transferred.GamesListId, Is.EqualTo(target.Id));
+        Assert.That(transferred.IsStarred, Is.True);
+    }
+
+    #endregion
+
+    #region Games
+
+    [Test]
+    public async Task Get_EntriesHaveGames_FillsGameFromSingleLookup()
+    {
+        var user = CreateUser();
+        var list = CreateList(user, "My list");
+        CreateEntry(list, 100);
+        CreateEntry(list, 200);
+        _dbContext.GamesLists.Add(list);
+        await _dbContext.SaveChangesAsync();
+        SetUpLookup(igdbFailed: false, CreateGameDto(100), CreateGameDto(200));
+
+        var result = await CreateService().Get(new GetListParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            GamesListId = list.Id
+        });
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(result.Value!.GameListEntries.Select(entry => entry.Game?.Name), Is.EquivalentTo(new[] { "Game 100", "Game 200" }));
+        await _gamesService.Received(1).GetByIds(
+            Arg.Is<IEnumerable<long>>(ids => ids.OrderBy(id => id).SequenceEqual(new long[] { 100, 200 })),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Get_IgdbFailed_ReturnsListWithCachedGamesOnlyAndLogsWarning()
+    {
+        var user = CreateUser();
+        var list = CreateList(user, "My list");
+        CreateEntry(list, 100);
+        CreateEntry(list, 200);
+        _dbContext.GamesLists.Add(list);
+        await _dbContext.SaveChangesAsync();
+        SetUpLookup(igdbFailed: true, CreateGameDto(100));
+
+        var result = await CreateService().Get(new GetListParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            GamesListId = list.Id
+        });
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(result.Value!.GameListEntries.Single(entry => entry.IgdbId == 100).Game, Is.Not.Null);
+        Assert.That(result.Value.GameListEntries.Single(entry => entry.IgdbId == 200).Game, Is.Null);
+        _logger.ReceivedLog(LogLevel.Warning, "IGDB is unavailable. Returning 1 of 2 list entries without game data.");
+    }
+
+    [Test]
+    public async Task Get_ListWithoutEntries_DoesNotLookUpGames()
+    {
+        var user = CreateUser();
+        var list = CreateList(user, "Empty");
+        _dbContext.GamesLists.Add(list);
+        await _dbContext.SaveChangesAsync();
+
+        var result = await CreateService().Get(new GetListParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            GamesListId = list.Id
+        });
+
+        Assert.That(result.IsSuccess, Is.True);
+        await _gamesService.DidNotReceiveWithAnyArgs().GetByIds(default!, default);
+    }
+
+    [Test]
+    public async Task GetSelf_EntriesAcrossLists_FillsGamesFromSingleLookup()
+    {
+        var user = CreateUser();
+        var firstList = CreateList(user, "First");
+        var secondList = CreateList(user, "Second");
+        CreateEntry(firstList, 100);
+        CreateEntry(secondList, 200);
+        _dbContext.GamesLists.AddRange(firstList, secondList);
+        await _dbContext.SaveChangesAsync();
+        SetUpLookup(igdbFailed: false, CreateGameDto(100), CreateGameDto(200));
+
+        var result = await CreateService().GetSelf(new GetSelfListParams
+        {
+            UserInformation = CreateUserInformation(user.Id)
+        });
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(result.Value!.SelectMany(list => list.GameListEntries).All(entry => entry.Game is not null), Is.True);
+        await _gamesService.Received(1).GetByIds(Arg.Any<IEnumerable<long>>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Search_IncludeEntries_FillsGames()
+    {
+        var owner = CreateUser("Owner");
+        var list = CreateList(owner, "Games");
+        CreateEntry(list, 100);
+        _dbContext.GamesLists.Add(list);
+        await _dbContext.SaveChangesAsync();
+        SetUpLookup(igdbFailed: false, CreateGameDto(100));
+
+        var result = await CreateService().Search(new SearchListsParams
+        {
+            UserInformation = CreateUserInformation(owner.Id),
+            OwnerName = "owner",
+            IncludeEntries = true
+        });
+
+        Assert.That(result.Single().GameListEntries.Single().Game!.IgdbId, Is.EqualTo(100));
+    }
+
+    [Test]
+    public async Task Search_WithoutEntries_DoesNotLookUpGames()
+    {
+        var owner = CreateUser("Owner");
+        var list = CreateList(owner, "Games");
+        CreateEntry(list, 100);
+        _dbContext.GamesLists.Add(list);
+        await _dbContext.SaveChangesAsync();
+
+        await CreateService().Search(new SearchListsParams
+        {
+            UserInformation = CreateUserInformation(owner.Id),
+            OwnerName = "owner"
+        });
+
+        await _gamesService.DidNotReceiveWithAnyArgs().GetByIds(default!, default);
+    }
+
+    [Test]
+    public async Task GetGameListEntry_GameExists_FillsGame()
+    {
+        var user = CreateUser();
+        var list = CreateList(user, "My list");
+        var entry = CreateEntry(list, 100);
+        _dbContext.GamesLists.Add(list);
+        await _dbContext.SaveChangesAsync();
+        SetUpLookup(igdbFailed: false, CreateGameDto(100));
+
+        var result = await CreateService().GetGameListEntry(new GetGameListEntryParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            GamesListId = list.Id,
+            EntryId = entry.Id
+        });
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(result.Value!.Game!.Name, Is.EqualTo("Game 100"));
+    }
+
+    [Test]
+    public async Task AddGameListEntry_GameDoesNotExistInIgdb_ReturnsGameNotFoundAndDoesNotSave()
+    {
+        var user = CreateUser();
+        var list = CreateList(user, "My list");
+        _dbContext.GamesLists.Add(list);
+        await _dbContext.SaveChangesAsync();
+        _gamesService.GetById(Arg.Any<GetGameParams>(), Arg.Any<CancellationToken>())
+            .Returns(CombinedResult<GameDto, GamesError>.Failure(GamesError.GameNotFound));
+
+        var result = await CreateService().AddGameListEntry(new AddGameListEntryParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            GamesListId = list.Id,
+            CompletionStatus = CompletionStatusDto.Played,
+            IgdbId = 999
+        });
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(ListsError.GameNotFound));
+        Assert.That(await _dbContext.GameListEntries.AnyAsync(), Is.False);
+        await _gamesService.Received(1).GetById(Arg.Is<GetGameParams>(x => x.IgdbId == 999), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task AddGameListEntry_IgdbUnavailable_ReturnsExternalServiceUnavailableAndDoesNotSave()
+    {
+        var user = CreateUser();
+        var list = CreateList(user, "My list");
+        _dbContext.GamesLists.Add(list);
+        await _dbContext.SaveChangesAsync();
+        _gamesService.GetById(Arg.Any<GetGameParams>(), Arg.Any<CancellationToken>())
+            .Returns(CombinedResult<GameDto, GamesError>.Failure(GamesError.ExternalServiceUnavailable));
+
+        var result = await CreateService().AddGameListEntry(new AddGameListEntryParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            GamesListId = list.Id,
+            CompletionStatus = CompletionStatusDto.Played,
+            IgdbId = 123
+        });
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(ListsError.ExternalServiceUnavailable));
+        Assert.That(await _dbContext.GameListEntries.AnyAsync(), Is.False);
+    }
+
+    [Test]
+    public async Task AddGameListEntry_DuplicateIgdbId_DoesNotCallIgdb()
+    {
+        var user = CreateUser();
+        var list = CreateList(user, "Collection");
+        CreateEntry(list, 123);
+        _dbContext.GamesLists.Add(list);
+        await _dbContext.SaveChangesAsync();
+
+        await CreateService().AddGameListEntry(new AddGameListEntryParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            GamesListId = list.Id,
+            CompletionStatus = CompletionStatusDto.Played,
+            IgdbId = 123
+        });
+
+        await _gamesService.DidNotReceiveWithAnyArgs().GetById(default!, default);
+    }
+
+    private void SetUpLookup(bool igdbFailed, params GameDto[] games)
+    {
+        _gamesService.GetByIds(Arg.Any<IEnumerable<long>>(), Arg.Any<CancellationToken>())
+            .Returns(new GamesLookup(games.ToDictionary(game => game.IgdbId), igdbFailed));
+    }
+
+    private static GameDto CreateGameDto(long igdbId) => new()
+    {
+        IgdbId = igdbId,
+        FirstReleaseDate = 0,
+        GameEngines = [],
+        GameType = "Main Game",
+        Genres = [],
+        GameCompanies = [],
+        Name = $"Game {igdbId}",
+        ReleaseDates = [],
+        StoryLine = string.Empty,
+        Summary = string.Empty,
+        Themes = []
+    };
+
+    #endregion
+
+    private ListsManagerService CreateService() => new(_logger, _dbContext, _timeProvider, _gamesService);
 
     private static User CreateUser(string? username = null)
     {

@@ -36,6 +36,7 @@ internal static class EntityToDtoMapper
             ModifiedAt = list.ModifiedAt,
             Editable = list.Editable,
             IsPrivate = list.IsPrivate,
+            IsStarred = list.IsStarred,
             Name = list.Name,
             GameListEntries = includeEntries
                 ? list.GamesListEntries.Select(entry => entry.ToDto()).ToList()
@@ -55,6 +56,7 @@ internal static class EntityToDtoMapper
             GamesListId = entry.GamesListId,
             IgdbId = entry.IgdbId,
             Rating = entry.Rating,
+            IsStarred = entry.IsStarred,
             OwnershipInfos = entry.OwnershipInfo.Select(ownership => ownership.ToDto()).ToList()
         };
     }

@@ -246,6 +246,7 @@ public class ListsController : YourGamesListBaseController
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> AddGameListEntry(AddGameListEntryRequest request)
     {
         _logger.LogInformation(
@@ -256,7 +257,7 @@ public class ListsController : YourGamesListBaseController
         var result = await _listsManagerService.AddGameListEntry(request.ToParams());
         if (result.IsFailure)
         {
-            if (result.Error is ListsError.ListNotFound)
+            if (result.Error is ListsError.ListNotFound or ListsError.GameNotFound)
             {
                 return Result(StatusCodes.Status404NotFound, new ErrorResponse
                 {
@@ -266,6 +267,13 @@ public class ListsController : YourGamesListBaseController
             else if (result.Error is ListsError.GameListEntryAlreadyExists)
             {
                 return Result(StatusCodes.Status409Conflict, new ErrorResponse
+                {
+                    Errors = [_domainErrorMapper.Map(result.Error)]
+                });
+            }
+            else if (result.Error is ListsError.ExternalServiceUnavailable)
+            {
+                return Result(StatusCodes.Status503ServiceUnavailable, new ErrorResponse
                 {
                     Errors = [_domainErrorMapper.Map(result.Error)]
                 });
