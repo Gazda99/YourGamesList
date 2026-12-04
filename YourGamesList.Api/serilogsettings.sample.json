@@ -9,7 +9,6 @@
       "Override": {
         "Microsoft": "Information",
         "Microsoft.AspNetCore": "Information",
-        "Microsoft.EntityFrameworkCore.Database.Command": "Debug",
         "Microsoft.Extensions.Http.DefaultHttpClientFactory": "Warning",
         "Microsoft.Extensions.Hosting": "Warning",
         "Microsoft.AspNetCore.Hosting.Diagnostics": "Warning",
