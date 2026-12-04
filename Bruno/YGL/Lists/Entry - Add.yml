@@ -13,7 +13,8 @@ http:
         "completionStatus": 20,
         "igdbId": 123456,
         "description": "A note about this game 2",
-        "rating": 3
+        "rating": 3,
+        "isStarred": false
       }
   auth: inherit
 
