@@ -145,7 +145,8 @@ public class ListsManagerService : IListsManagerService
         {
             CreatedAt = _timeProvider.GetUtcNow(),
             Editable = true,
-            IsPrivate = true,
+            Description = addListParams.Description,
+            IsPrivate = addListParams.IsPrivate,
             IsStarred = addListParams.IsStarred,
             Name = addListParams.Name,
             NormalizedName = normalizedName,

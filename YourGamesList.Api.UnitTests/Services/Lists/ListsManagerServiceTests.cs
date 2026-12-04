@@ -1603,6 +1603,29 @@ public class ListsManagerServiceTests
 
     #region Starred
 
+    [Test]
+    public async Task Create_DescriptionAndPublic_StoresThem()
+    {
+        var user = CreateUser();
+        _dbContext.Users.Add(user);
+        await _dbContext.SaveChangesAsync();
+
+        var result = await CreateService().Create(new AddListParams
+        {
+            UserInformation = CreateUserInformation(user.Id),
+            Name = "Backlog",
+            Description = "Games to play next",
+            IsPrivate = false
+        });
+
+        var list = await _dbContext.GamesLists.SingleAsync();
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(list.Description, Is.EqualTo("Games to play next"));
+        Assert.That(list.IsPrivate, Is.False);
+        Assert.That(list.IsStarred, Is.False);
+        Assert.That(list.Editable, Is.True);
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public async Task Create_IsStarredSupplied_StoresIt(bool isStarred)

@@ -11,6 +11,8 @@ http:
     data: |-
       {
         "name": "Test List",
+        "description": "Games to play next",
+        "isPrivate": true,
         "isStarred": false
       }
   auth: inherit
