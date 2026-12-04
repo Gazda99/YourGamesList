@@ -24,6 +24,7 @@ public class DomainErrorMapperTests
     [TestCase(UserAuthError.InternalServerError, ErrorCodes.General.InternalServerError, "An unexpected error occurred.")]
     [TestCase(UserAuthError.ForbiddenUser, ErrorCodes.UserAuth.ForbiddenUser, "You can only perform this action on your own account.")]
     [TestCase(UserAuthError.UserNotActiveEmailActivation, ErrorCodes.UserAuth.UserNotActiveEmailActivation, "Verify your email address before logging in.")]
+    [TestCase(UserAuthError.UserNotActive, ErrorCodes.UserAuth.UserNotActive, "This account is not active.")]
     [TestCase(UserAuthError.InvalidEmail, ErrorCodes.UserAuth.InvalidEmail, "Invalid email address.")]
     [TestCase(UserAuthError.EmailAlreadyTaken, ErrorCodes.UserAuth.EmailAlreadyTaken, "Email address is already registered.")]
     [TestCase(UserAuthError.EmailVerificationInvalid, ErrorCodes.UserAuth.EmailVerificationInvalid, "Email verification link is invalid.")]

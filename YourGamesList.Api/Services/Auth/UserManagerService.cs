@@ -87,12 +87,6 @@ public class UserManagerService : IUserManagerService
             return CombinedResult<string, UserAuthError>.Failure(UserAuthError.NoUserFound);
         }
 
-        if (user.UserStatus == UserStatus.Pending)
-        {
-            _logger.LogInformation("User status is {UserStatus}.", nameof(UserStatus.Pending));
-            return CombinedResult<string, UserAuthError>.Failure(UserAuthError.UserNotActiveEmailActivation);
-        }
-
         var hashedPassword = user.PasswordHash;
         var passwordMatch = _passwordHasher.VerifyHashedPassword(userLoginParams.Password, hashedPassword);
 
@@ -100,6 +94,19 @@ public class UserManagerService : IUserManagerService
         {
             _logger.LogInformation("Password does not match.");
             return CombinedResult<string, UserAuthError>.Failure(UserAuthError.UnauthorizedUser);
+        }
+
+        // Status is checked only after the password, so it is not revealed to callers who don't know the credentials.
+        if (user.UserStatus == UserStatus.Pending)
+        {
+            _logger.LogInformation("User status is {UserStatus}.", nameof(UserStatus.Pending));
+            return CombinedResult<string, UserAuthError>.Failure(UserAuthError.UserNotActiveEmailActivation);
+        }
+
+        if (user.UserStatus != UserStatus.Active)
+        {
+            _logger.LogInformation("User status is {UserStatus}. Login is not allowed.", user.UserStatus);
+            return CombinedResult<string, UserAuthError>.Failure(UserAuthError.UserNotActive);
         }
 
         var newToken = _tokenProvider.CreateToken(user.NormalizedUsername, user.Id, user.SecurityStamp);

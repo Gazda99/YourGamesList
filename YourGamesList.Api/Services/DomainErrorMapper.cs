@@ -43,6 +43,9 @@ public class DomainErrorMapper : IDomainErrorMapper
             case UserAuthError.UserNotActiveEmailActivation:
                 return Create(ErrorCodes.UserAuth.UserNotActiveEmailActivation, "Verify your email address before logging in.");
 
+            case UserAuthError.UserNotActive:
+                return Create(ErrorCodes.UserAuth.UserNotActive, "This account is not active.");
+
             case UserAuthError.ForbiddenUser:
                 return Create(ErrorCodes.UserAuth.ForbiddenUser, "You can only perform this action on your own account.");
 

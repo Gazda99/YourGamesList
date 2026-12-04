@@ -1,8 +1,8 @@
 ﻿using System;
-using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using YourGamesList.Api.Mapping;
 using YourGamesList.Api.Services.YourGamesList.Model;
 using YourGamesList.Common;
 using YourGamesList.Contracts.Dto;
@@ -45,27 +45,7 @@ public class UsersService : IUsersService
         }
 
         var user = getUserRes.Value;
-        var gamesLists = user.GamesLists.Select(x => new GamesListDto()
-        {
-            CreatedAt = x.CreatedAt,
-            Description = x.Description,
-            Id = x.Id,
-            ModifiedAt = x.ModifiedAt,
-            Editable = x.Editable,
-            IsPrivate = x.IsPrivate,
-            Name = x.Name,
-        }).ToList();
-
-        var userDto = new UserDto()
-        {
-            CreatedAt = user.CreatedAt,
-            Id = user.Id,
-            Username = user.Username,
-            Description = user.Description,
-            DateOfBirth = user.DateOfBirth,
-            GamesLists = gamesLists
-        };
-        return CombinedResult<UserDto, UsersError>.Success(userDto);
+        return CombinedResult<UserDto, UsersError>.Success(user.ToDto());
     }
 
     private async Task<CombinedResult<User, UsersError>> FindUser(Guid userId)
