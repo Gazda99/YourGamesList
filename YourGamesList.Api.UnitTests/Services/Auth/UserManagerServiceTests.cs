@@ -89,14 +89,18 @@ public class UserManagerServiceTests
     {
         //ARRANGE
         const string username = "testuser";
-        var user = CreateUser(username: username, status: UserStatus.Pending);
+        const string password = "password123";
+        const string hashedPassword = "hashed_password";
+        var user = CreateUser(username: username, passwordHash: hashedPassword, status: UserStatus.Pending);
         await _dbContext.Users.AddAsync(user);
         await _dbContext.SaveChangesAsync();
+
+        _passwordHasher.VerifyHashedPassword(password, hashedPassword).Returns(true);
 
         var dto = new UserLoginParams()
         {
             Username = username,
-            Password = "password123"
+            Password = password
         };
         var service = CreateService();
 
@@ -107,6 +111,74 @@ public class UserManagerServiceTests
         Assert.That(res.IsSuccess, Is.False);
         Assert.That(res.Error, Is.EqualTo(UserAuthError.UserNotActiveEmailActivation));
         _logger.ReceivedLog(LogLevel.Information, $"User status is {nameof(UserStatus.Pending)}.");
+        _tokenProvider.DidNotReceiveWithAnyArgs().CreateToken(default!, default, default!);
+    }
+
+    [TestCase(UserStatus.Inactive)]
+    [TestCase(UserStatus.ToBeRemoved)]
+    public async Task Login_UserStatusNotActive_ReturnsUserNotActiveError(UserStatus status)
+    {
+        //ARRANGE
+        const string username = "testuser";
+        const string password = "password123";
+        const string hashedPassword = "hashed_password";
+        var userId = Guid.NewGuid();
+        var user = CreateUser(id: userId, username: username, passwordHash: hashedPassword, status: status);
+        user.LastLoginDate = null;
+        await _dbContext.Users.AddAsync(user);
+        await _dbContext.SaveChangesAsync();
+
+        _passwordHasher.VerifyHashedPassword(password, hashedPassword).Returns(true);
+
+        var dto = new UserLoginParams()
+        {
+            Username = username,
+            Password = password
+        };
+        var service = CreateService();
+
+        //ACT
+        var res = await service.Login(dto);
+
+        //ASSERT
+        Assert.That(res.IsSuccess, Is.False);
+        Assert.That(res.Error, Is.EqualTo(UserAuthError.UserNotActive));
+        _logger.ReceivedLog(LogLevel.Information, $"User status is {status}. Login is not allowed.");
+        _tokenProvider.DidNotReceiveWithAnyArgs().CreateToken(default!, default, default!);
+
+        var dbUser = await _dbContext.Users.AsNoTracking().FirstAsync(u => u.Id == userId);
+        Assert.That(dbUser.LastLoginDate, Is.Null);
+    }
+
+    [TestCase(UserStatus.Pending)]
+    [TestCase(UserStatus.Inactive)]
+    [TestCase(UserStatus.ToBeRemoved)]
+    public async Task Login_UserStatusNotActiveAndInvalidPassword_ReturnsUnauthorizedUserError(UserStatus status)
+    {
+        //ARRANGE
+        const string username = "testuser";
+        const string password = "wrong_password";
+        const string hashedPassword = "hashed_password";
+        var user = CreateUser(username: username, passwordHash: hashedPassword, status: status);
+        await _dbContext.Users.AddAsync(user);
+        await _dbContext.SaveChangesAsync();
+
+        _passwordHasher.VerifyHashedPassword(password, hashedPassword).Returns(false);
+
+        var dto = new UserLoginParams()
+        {
+            Username = username,
+            Password = password
+        };
+        var service = CreateService();
+
+        //ACT
+        var res = await service.Login(dto);
+
+        //ASSERT
+        Assert.That(res.IsSuccess, Is.False);
+        Assert.That(res.Error, Is.EqualTo(UserAuthError.UnauthorizedUser));
+        _logger.ReceivedLog(LogLevel.Information, "Password does not match.");
     }
 
     [Test]

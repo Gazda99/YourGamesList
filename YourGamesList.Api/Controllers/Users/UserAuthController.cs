@@ -88,7 +88,7 @@ public class UserAuthController : YourGamesListBaseController
             {
                 return Result(StatusCodes.Status404NotFound);
             }
-            else if (result.Error is UserAuthError.UserNotActiveEmailActivation)
+            else if (result.Error is UserAuthError.UserNotActiveEmailActivation or UserAuthError.UserNotActive)
             {
                 return Result(StatusCodes.Status403Forbidden, new ErrorResponse
                 {
