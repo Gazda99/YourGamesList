@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using YourGamesList.Api.Mapping;
 using YourGamesList.Api.Services.Lists.Model;
 using YourGamesList.Common;
 using YourGamesList.Contracts.Dto;
@@ -171,7 +172,7 @@ public class ListsManagerService : IListsManagerService
             return CombinedResult<GamesListDto, ListsError>.Failure(ListsError.ListNotFound);
         }
 
-        return CombinedResult<GamesListDto, ListsError>.Success(MapGamesList(gamesList, includeEntries: true));
+        return CombinedResult<GamesListDto, ListsError>.Success(gamesList.ToDto(includeEntries: true));
     }
 
 
@@ -279,7 +280,7 @@ public class ListsManagerService : IListsManagerService
             return CombinedResult<List<GamesListDto>, ListsError>.Failure(ListsError.UserNotFound);
         }
 
-        var gamesLists = user.GamesLists.Select(list => MapGamesList(list, includeEntries: true)).ToList();
+        var gamesLists = user.GamesLists.Select(list => list.ToDto(includeEntries: true)).ToList();
 
         return CombinedResult<List<GamesListDto>, ListsError>.Success(gamesLists);
     }
@@ -311,7 +312,7 @@ public class ListsManagerService : IListsManagerService
         }
 
         var gamesLists = await gamesListsQuery.ToListAsync();
-        return gamesLists.Select(list => MapGamesList(list, searchListsParams.IncludeEntries)).ToList();
+        return gamesLists.Select(list => list.ToDto(searchListsParams.IncludeEntries)).ToList();
     }
 
     #endregion
@@ -341,7 +342,7 @@ public class ListsManagerService : IListsManagerService
         {
             Id = Guid.NewGuid(),
             CreatedAt = _timeProvider.GetUtcNow(),
-            CompletionStatus = (CompletionStatus) addParams.CompletionStatus,
+            CompletionStatus = addParams.CompletionStatus.ToEntity(),
             Description = addParams.Description,
             IgdbId = addParams.IgdbId,
             Rating = addParams.Rating,
@@ -373,7 +374,7 @@ public class ListsManagerService : IListsManagerService
             return CombinedResult<GamesListEntryDto, ListsError>.Failure(ListsError.GameListEntryNotFound);
         }
 
-        return CombinedResult<GamesListEntryDto, ListsError>.Success(MapGamesListEntry(entry));
+        return CombinedResult<GamesListEntryDto, ListsError>.Success(entry.ToDto());
     }
 
     public async Task<ErrorResult<ListsError>> UpdateGameListEntry(UpdateGameListEntryParams updateParams)
@@ -392,7 +393,7 @@ public class ListsManagerService : IListsManagerService
         }
 
         var completionStatusChanged =
-            updateParams.CompletionStatus.HasValue && updateParams.CompletionStatus.Value != (CompletionStatusDto) entry.CompletionStatus;
+            updateParams.CompletionStatus.HasValue && updateParams.CompletionStatus.Value != entry.CompletionStatus.ToDto();
         var descriptionChanged = updateParams.Description.HasValue && updateParams.Description.Value != entry.Description;
         var ratingChanged = updateParams.Rating.HasValue && updateParams.Rating.Value != entry.Rating;
 
@@ -403,7 +404,7 @@ public class ListsManagerService : IListsManagerService
 
         if (completionStatusChanged)
         {
-            entry.CompletionStatus = (CompletionStatus) updateParams.CompletionStatus.Value!.Value;
+            entry.CompletionStatus = updateParams.CompletionStatus.Value!.Value.ToEntity();
         }
 
         if (descriptionChanged)
@@ -544,12 +545,10 @@ public class ListsManagerService : IListsManagerService
             Id = Guid.NewGuid(),
             CreatedAt = _timeProvider.GetUtcNow(),
             IsLegit = addParams.IsLegit,
-            Platform = (Platform) addParams.Platform,
-            GameDistribution = (GameDistribution) addParams.GameDistribution,
+            Platform = addParams.Platform.ToEntity(),
+            GameDistribution = addParams.GameDistribution.ToEntity(),
             WasEmulated = addParams.WasEmulated,
-            EmulatedOn = addParams.EmulatedOn.HasValue
-                ? (Emulator) addParams.EmulatedOn.Value
-                : null,
+            EmulatedOn = addParams.EmulatedOn?.ToEntity(),
             GameListEntryId = addParams.GameListEntryId
         };
 
@@ -584,11 +583,11 @@ public class ListsManagerService : IListsManagerService
         }
 
         var isLegitChanged = updateParams.IsLegit.HasValue && updateParams.IsLegit.Value != ownershipInfo.IsLegit;
-        var platformChanged = updateParams.Platform.HasValue && updateParams.Platform.Value != (PlatformDto) ownershipInfo.Platform;
+        var platformChanged = updateParams.Platform.HasValue && updateParams.Platform.Value != ownershipInfo.Platform.ToDto();
         var gameDistributionChanged = updateParams.GameDistribution.HasValue &&
-                                      updateParams.GameDistribution.Value != (GameDistributionDto) ownershipInfo.GameDistribution;
+                                      updateParams.GameDistribution.Value != ownershipInfo.GameDistribution.ToDto();
         var wasEmulatedChanged = updateParams.WasEmulated.HasValue && updateParams.WasEmulated.Value != ownershipInfo.WasEmulated;
-        var emulatedOnChanged = updateParams.EmulatedOn.HasValue && updateParams.EmulatedOn.Value != (EmulatorDto?) ownershipInfo.EmulatedOn;
+        var emulatedOnChanged = updateParams.EmulatedOn.HasValue && updateParams.EmulatedOn.Value != ownershipInfo.EmulatedOn?.ToDto();
 
         if (!isLegitChanged &&
             !platformChanged &&
@@ -600,7 +599,7 @@ public class ListsManagerService : IListsManagerService
         }
 
         var resultingWasEmulated = wasEmulatedChanged ? updateParams.WasEmulated.Value!.Value : ownershipInfo.WasEmulated;
-        var resultingEmulatedOn = emulatedOnChanged ? updateParams.EmulatedOn.Value : (EmulatorDto?) ownershipInfo.EmulatedOn;
+        var resultingEmulatedOn = emulatedOnChanged ? updateParams.EmulatedOn.Value : ownershipInfo.EmulatedOn?.ToDto();
 
         if (!resultingWasEmulated && resultingEmulatedOn != null)
         {
@@ -615,12 +614,12 @@ public class ListsManagerService : IListsManagerService
 
         if (platformChanged)
         {
-            ownershipInfo.Platform = (Platform) updateParams.Platform.Value!.Value;
+            ownershipInfo.Platform = updateParams.Platform.Value!.Value.ToEntity();
         }
 
         if (gameDistributionChanged)
         {
-            ownershipInfo.GameDistribution = (GameDistribution) updateParams.GameDistribution.Value!.Value;
+            ownershipInfo.GameDistribution = updateParams.GameDistribution.Value!.Value.ToEntity();
         }
 
         if (wasEmulatedChanged)
@@ -630,9 +629,7 @@ public class ListsManagerService : IListsManagerService
 
         if (emulatedOnChanged)
         {
-            ownershipInfo.EmulatedOn = updateParams.EmulatedOn.Value.HasValue
-                ? (Emulator) updateParams.EmulatedOn.Value.Value
-                : null;
+            ownershipInfo.EmulatedOn = updateParams.EmulatedOn.Value?.ToEntity();
         }
 
         ownershipInfo.ModifiedAt = _timeProvider.GetUtcNow();
@@ -670,48 +667,4 @@ public class ListsManagerService : IListsManagerService
     }
 
     #endregion
-
-
-    private static GamesListDto MapGamesList(GamesList list, bool includeEntries)
-    {
-        return new GamesListDto
-        {
-            CreatedAt = list.CreatedAt,
-            Description = list.Description,
-            Id = list.Id,
-            ModifiedAt = list.ModifiedAt,
-            Editable = list.Editable,
-            IsPrivate = list.IsPrivate,
-            Name = list.Name,
-            GameListEntries = includeEntries
-                ? list.GamesListEntries.Select(MapGamesListEntry).ToList()
-                : []
-        };
-    }
-
-    private static GamesListEntryDto MapGamesListEntry(GamesListEntry entry)
-    {
-        return new GamesListEntryDto
-        {
-            CreatedAt = entry.CreatedAt,
-            ModifiedAt = entry.ModifiedAt,
-            CompletionStatus = (CompletionStatusDto) entry.CompletionStatus,
-            Description = entry.Description,
-            Id = entry.Id,
-            GamesListId = entry.GamesListId,
-            IgdbId = entry.IgdbId,
-            Rating = entry.Rating,
-            OwnershipInfos = entry.OwnershipInfo.Select(ownership => new OwnershipInfoDto
-            {
-                Id = ownership.Id,
-                IsLegit = ownership.IsLegit,
-                Platform = (PlatformDto) ownership.Platform,
-                GameDistribution = (GameDistributionDto) ownership.GameDistribution,
-                WasEmulated = ownership.WasEmulated,
-                EmulatedOn = ownership.EmulatedOn.HasValue
-                    ? (EmulatorDto) ownership.EmulatedOn.Value
-                    : null
-            }).ToList()
-        };
-    }
 }
