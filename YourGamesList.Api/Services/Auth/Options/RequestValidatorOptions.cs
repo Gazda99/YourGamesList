@@ -11,6 +11,7 @@ public class RequestValidatorOptions
     public UsernameValidatorOptions Username { get; set; } = new();
     public PasswordValidatorOptions Password { get; set; } = new();
     public DateOfBirthValidatorOptions DateOfBirth { get; set; } = new();
+    public GamesValidatorOptions Games { get; set; } = new();
 }
 
 public class EmailValidatorOptions
@@ -46,6 +47,16 @@ public class DateOfBirthValidatorOptions
     public int MaximumAge { get; init; }
 }
 
+/// <summary>
+/// Defaults are set in code so existing configurations without a "Games" section keep working.
+/// </summary>
+public class GamesValidatorOptions
+{
+    public int MinimumSearchTermLength { get; init; } = 2;
+    public int MaximumSearchTermLength { get; init; } = 100;
+    public int MaximumSearchLimit { get; init; } = 50;
+}
+
 public class UserValuesValidatorOptionsValidator : AbstractValidator<RequestValidatorOptions>
 {
     public UserValuesValidatorOptionsValidator()
@@ -55,6 +66,7 @@ public class UserValuesValidatorOptionsValidator : AbstractValidator<RequestVali
         RuleFor(x => x.Username).SetValidator(new UsernameValidatorOptionsValidator());
         RuleFor(x => x.Password).SetValidator(new PasswordValidatorOptionsValidator());
         RuleFor(x => x.DateOfBirth).SetValidator(new DateOfBirthValidatorOptionsValidator());
+        RuleFor(x => x.Games).SetValidator(new GamesValidatorOptionsValidator());
     }
 }
 
@@ -151,5 +163,23 @@ public class DateOfBirthValidatorOptionsValidator : AbstractValidator<DateOfBirt
         RuleFor(x => new { x.MinimumAge, x.MaximumAge })
             .Must(x => x.MinimumAge <= x.MaximumAge)
             .WithMessage("Minimum age must be less or equal than maximum age.");
+    }
+}
+
+public class GamesValidatorOptionsValidator : AbstractValidator<GamesValidatorOptions>
+{
+    public GamesValidatorOptionsValidator()
+    {
+        RuleFor(x => x.MinimumSearchTermLength)
+            .GreaterThan(0);
+        RuleFor(x => x.MaximumSearchTermLength)
+            .GreaterThan(0);
+        // IGDB returns at most 500 records per request.
+        RuleFor(x => x.MaximumSearchLimit)
+            .InclusiveBetween(1, 500);
+
+        RuleFor(x => new { x.MinimumSearchTermLength, x.MaximumSearchTermLength })
+            .Must(x => x.MinimumSearchTermLength <= x.MaximumSearchTermLength)
+            .WithMessage("Minimum search term length must be less or equal than maximum search term length.");
     }
 }

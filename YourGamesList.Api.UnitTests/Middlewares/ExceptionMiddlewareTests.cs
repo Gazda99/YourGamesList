@@ -3,6 +3,7 @@ using System.IO;
 using System.Net;
 using System.Security.Claims;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using AutoFixture;
 using Microsoft.AspNetCore.Http;
@@ -117,6 +118,51 @@ public class ExceptionMiddlewareTests
         //ACT & ASSERT
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => exceptionMiddleware.Invoke(context));
         Assert.That(context.Response.StatusCode, Is.EqualTo(StatusCodes.Status200OK));
+    }
+
+    [Test]
+    public async Task Invoke_OnOperationCanceledAfterClientDisconnected_LogsInformationAndWritesNoBody()
+    {
+        //ARRANGE
+        using var cts = new CancellationTokenSource();
+        RequestDelegate next = _ =>
+        {
+            cts.Cancel();
+            throw new OperationCanceledException(cts.Token);
+        };
+
+        var exceptionMiddleware = new ExceptionMiddleware(next, _logger);
+        var context = CreateContext();
+        context.RequestAborted = cts.Token;
+
+        //ACT
+        await exceptionMiddleware.Invoke(context);
+
+        //ASSERT
+        Assert.That(context.Response.Body.Length, Is.EqualTo(0));
+        Assert.That(context.Response.StatusCode, Is.Not.EqualTo((int) HttpStatusCode.InternalServerError));
+        _logger.ReceivedLog(LogLevel.Information, $"Request {context.Request.Path.Value} was cancelled by the client.");
+        _logger.DidNotReceive().Log(LogLevel.Error, Arg.Any<EventId>(), Arg.Any<object>(), Arg.Any<Exception?>(),
+            Arg.Any<Func<object, Exception?, string>>());
+    }
+
+    [Test]
+    public async Task Invoke_OnOperationCanceledWithoutClientDisconnect_Returns500()
+    {
+        //ARRANGE
+        // E.g. an internal timeout: the client is still waiting, so it must get an error response.
+        RequestDelegate next = _ => throw new OperationCanceledException();
+
+        var exceptionMiddleware = new ExceptionMiddleware(next, _logger);
+        var context = CreateContext();
+
+        //ACT
+        await exceptionMiddleware.Invoke(context);
+
+        //ASSERT
+        Assert.That(context.Response.StatusCode, Is.EqualTo((int) HttpStatusCode.InternalServerError));
+        _logger.ReceivedLog(LogLevel.Error, $"Unhandled exception during executing {context.Request.Path.Value} for user N/A",
+            e => e is OperationCanceledException);
     }
 
     private static DefaultHttpContext CreateContext()

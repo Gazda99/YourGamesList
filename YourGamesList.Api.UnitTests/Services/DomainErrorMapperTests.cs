@@ -2,6 +2,7 @@
 using NSubstitute;
 using YourGamesList.Api.Services;
 using YourGamesList.Api.Services.Auth.Model;
+using YourGamesList.Api.Services.Games.Model;
 using YourGamesList.Api.Services.Lists.Model;
 using YourGamesList.Api.Services.YourGamesList.Model;
 using YourGamesList.Contracts.Responses;
@@ -71,6 +72,8 @@ public class DomainErrorMapperTests
     [TestCase(ListsError.GameListEntryNotFound, ErrorCodes.Lists.GameListEntryNotFound, "Game list entry was not found.")]
     [TestCase(ListsError.OwnershipInfoNotFound, ErrorCodes.Lists.OwnershipInfoNotFound, "Ownership info was not found.")]
     [TestCase(ListsError.InvalidOwnershipInfoEmulation, ErrorCodes.Lists.InvalidOwnershipInfoEmulation, "EmulatedOn can only be set when WasEmulated is true.")]
+    [TestCase(ListsError.GameNotFound, ErrorCodes.Lists.GameNotFound, "Game with this IGDB ID does not exist.")]
+    [TestCase(ListsError.ExternalServiceUnavailable, ErrorCodes.General.ExternalServiceUnavailable, "Game data provider is currently unavailable. Try again later.")]
     public void Map_ListsError_ReturnsMappedError(ListsError listsError, string expectedCode, string expectedDescription)
     {
         //ARRANGE
@@ -111,5 +114,33 @@ public class DomainErrorMapperTests
         //ASSERT
         Assert.That(result.Code, Is.EqualTo(ErrorCodes.Users.UserNotFound));
         Assert.That(result.Description, Is.EqualTo("User was not found."));
+    }
+
+    [TestCase(GamesError.GameNotFound, ErrorCodes.Games.GameNotFound, "Game with this IGDB ID does not exist.")]
+    [TestCase(GamesError.ExternalServiceUnavailable, ErrorCodes.General.ExternalServiceUnavailable, "Game data provider is currently unavailable. Try again later.")]
+    public void Map_GamesError_ReturnsMappedError(GamesError gamesError, string expectedCode, string expectedDescription)
+    {
+        //ACT
+        var result = _mapper.Map(gamesError);
+
+        //ASSERT
+        Assert.That(result.Code, Is.EqualTo(expectedCode));
+        Assert.That(result.Description, Is.EqualTo(expectedDescription));
+    }
+
+    [Test]
+    public void Map_UnmappedGamesError_LogsAndReturnsInternalServerError()
+    {
+        //ARRANGE
+        const GamesError gamesError = (GamesError) 999;
+
+        //ACT
+        var result = _mapper.Map(gamesError);
+
+        //ASSERT
+        Assert.That(result.Code, Is.EqualTo(ErrorCodes.General.InternalServerError));
+        _logger.ReceivedLog(
+            LogLevel.Information,
+            $"Domain level error {gamesError} was not mapped. Defaulting to {ErrorCodes.General.InternalServerError}");
     }
 }

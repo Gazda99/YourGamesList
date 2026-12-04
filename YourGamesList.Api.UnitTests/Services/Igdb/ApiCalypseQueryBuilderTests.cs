@@ -139,6 +139,47 @@ public class ApiCalypseQueryBuilderTests
     }
 
     [Test]
+    public void WithSearch_AddsQuotedSearchParameter()
+    {
+        //ARRANGE
+        var apiCalypseQueryBuilder = ApiCalypseQueryBuilder.Build();
+
+        //ACT
+        var res = apiCalypseQueryBuilder.WithSearch("The Witcher 3").CreateQuery();
+
+        //ASSERT
+        Assert.That(res, Is.EqualTo("search \"The Witcher 3\";"));
+    }
+
+    [TestCase("abc\"; fields *", "search \"abc; fields *\";")]
+    [TestCase("abc\\\"", "search \"abc\";")]
+    [TestCase("\"\"\"", "search \"\";")]
+    public void WithSearch_InputContainsQuotesOrBackslashes_RemovesThemSoLiteralCannotBeTerminated(string term, string expectedQuery)
+    {
+        //ARRANGE
+        var apiCalypseQueryBuilder = ApiCalypseQueryBuilder.Build();
+
+        //ACT
+        var res = apiCalypseQueryBuilder.WithSearch(term).CreateQuery();
+
+        //ASSERT
+        Assert.That(res, Is.EqualTo(expectedQuery));
+    }
+
+    [TestCase("plain", "plain")]
+    [TestCase("a\"b", "ab")]
+    [TestCase("a\\b", "ab")]
+    [TestCase("Łódź: Ünïcode – ok", "Łódź: Ünïcode – ok")]
+    public void SanitizeStringLiteral_RemovesOnlyQuotesAndBackslashes(string value, string expected)
+    {
+        //ACT
+        var res = ApiCalypseQueryBuilder.SanitizeStringLiteral(value);
+
+        //ASSERT
+        Assert.That(res, Is.EqualTo(expected));
+    }
+
+    [Test]
     public void WithSort_AddsSortParameter()
     {
         //ARRANGE

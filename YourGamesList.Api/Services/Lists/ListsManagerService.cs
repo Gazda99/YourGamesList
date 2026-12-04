@@ -5,6 +5,8 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using YourGamesList.Api.Mapping;
+using YourGamesList.Api.Services.Games;
+using YourGamesList.Api.Services.Games.Model;
 using YourGamesList.Api.Services.Lists.Model;
 using YourGamesList.Common;
 using YourGamesList.Contracts.Dto;
@@ -104,15 +106,18 @@ public class ListsManagerService : IListsManagerService
     private readonly ILogger<ListsManagerService> _logger;
     private readonly YourGamesListDbContext _yglDbContext;
     private readonly TimeProvider _timeProvider;
+    private readonly IGamesService _gamesService;
 
     public ListsManagerService(
         ILogger<ListsManagerService> logger,
         YourGamesListDbContext yglDbContext,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        IGamesService gamesService)
     {
         _logger = logger;
         _yglDbContext = yglDbContext;
         _timeProvider = timeProvider;
+        _gamesService = gamesService;
     }
 
     #region Lists
@@ -172,7 +177,10 @@ public class ListsManagerService : IListsManagerService
             return CombinedResult<GamesListDto, ListsError>.Failure(ListsError.ListNotFound);
         }
 
-        return CombinedResult<GamesListDto, ListsError>.Success(gamesList.ToDto(includeEntries: true));
+        var gamesListDto = gamesList.ToDto(includeEntries: true);
+        await EnrichWithGames(gamesListDto.GameListEntries);
+
+        return CombinedResult<GamesListDto, ListsError>.Success(gamesListDto);
     }
 
 
@@ -281,6 +289,7 @@ public class ListsManagerService : IListsManagerService
         }
 
         var gamesLists = user.GamesLists.Select(list => list.ToDto(includeEntries: true)).ToList();
+        await EnrichWithGames(gamesLists.SelectMany(list => list.GameListEntries));
 
         return CombinedResult<List<GamesListDto>, ListsError>.Success(gamesLists);
     }
@@ -312,7 +321,14 @@ public class ListsManagerService : IListsManagerService
         }
 
         var gamesLists = await gamesListsQuery.ToListAsync();
-        return gamesLists.Select(list => list.ToDto(searchListsParams.IncludeEntries)).ToList();
+        var gamesListDtos = gamesLists.Select(list => list.ToDto(searchListsParams.IncludeEntries)).ToList();
+
+        if (searchListsParams.IncludeEntries)
+        {
+            await EnrichWithGames(gamesListDtos.SelectMany(list => list.GameListEntries));
+        }
+
+        return gamesListDtos;
     }
 
     #endregion
@@ -336,6 +352,20 @@ public class ListsManagerService : IListsManagerService
         {
             _logger.LogInformation("Game {IgdbId} already exists in list {GamesListId}.", addParams.IgdbId, gamesList.Id);
             return CombinedResult<Guid, ListsError>.Failure(ListsError.GameListEntryAlreadyExists);
+        }
+
+        // Only references to games that exist in IGDB are stored.
+        var gameResult = await _gamesService.GetById(new GetGameParams { IgdbId = addParams.IgdbId });
+        if (gameResult.IsFailure)
+        {
+            if (gameResult.Error is GamesError.GameNotFound)
+            {
+                _logger.LogInformation("Game {IgdbId} does not exist in IGDB. Not adding it to list {GamesListId}.", addParams.IgdbId, gamesList.Id);
+                return CombinedResult<Guid, ListsError>.Failure(ListsError.GameNotFound);
+            }
+
+            _logger.LogWarning("Could not verify game {IgdbId} in IGDB. Not adding it to list {GamesListId}.", addParams.IgdbId, gamesList.Id);
+            return CombinedResult<Guid, ListsError>.Failure(ListsError.ExternalServiceUnavailable);
         }
 
         var entry = new GamesListEntry
@@ -374,7 +404,10 @@ public class ListsManagerService : IListsManagerService
             return CombinedResult<GamesListEntryDto, ListsError>.Failure(ListsError.GameListEntryNotFound);
         }
 
-        return CombinedResult<GamesListEntryDto, ListsError>.Success(entry.ToDto());
+        var entryDto = entry.ToDto();
+        await EnrichWithGames([entryDto]);
+
+        return CombinedResult<GamesListEntryDto, ListsError>.Success(entryDto);
     }
 
     public async Task<ErrorResult<ListsError>> UpdateGameListEntry(UpdateGameListEntryParams updateParams)
@@ -664,6 +697,36 @@ public class ListsManagerService : IListsManagerService
         _yglDbContext.OwnershipInfos.Remove(ownershipInfo);
         await _yglDbContext.SaveChangesAsync();
         return ErrorResult<ListsError>.Success();
+    }
+
+    #endregion
+
+    #region Games
+
+    /// <summary>
+    /// Fills <see cref="GamesListEntryDto.Game"/> for all given entries with a single games lookup.
+    /// When IGDB is unavailable, entries that are not cached keep <c>Game = null</c>; the caller still gets its own data.
+    /// </summary>
+    private async Task EnrichWithGames(IEnumerable<GamesListEntryDto> entries)
+    {
+        var entriesList = entries.ToList();
+        if (entriesList.Count == 0)
+        {
+            return;
+        }
+
+        var lookup = await _gamesService.GetByIds(entriesList.Select(entry => entry.IgdbId));
+
+        foreach (var entry in entriesList)
+        {
+            entry.Game = lookup.Games.GetValueOrDefault(entry.IgdbId);
+        }
+
+        if (lookup.IgdbFailed)
+        {
+            _logger.LogWarning("IGDB is unavailable. Returning {MissingCount} of {EntriesCount} list entries without game data.",
+                entriesList.Count(entry => entry.Game is null), entriesList.Count);
+        }
     }
 
     #endregion

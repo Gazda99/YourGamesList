@@ -5,6 +5,7 @@ public static class ErrorCodes
     public static class General
     {
         public const string InternalServerError = "InternalServerError";
+        public const string ExternalServiceUnavailable = "ExternalServiceUnavailable";
     }
 
     public static class UserAuth
@@ -60,6 +61,16 @@ public static class ErrorCodes
         public const string InvalidTransferTargetList = "InvalidTransferTargetList";
         public const string OwnershipInfoNotFound = "OwnershipInfoNotFound";
         public const string InvalidOwnershipInfoEmulation = "InvalidOwnershipInfoEmulation";
+        public const string GameNotFound = "GameNotFound";
+    }
+
+    public static class Games
+    {
+        public const string GameNotFound = "GameNotFound";
+        public const string InvalidIgdbId = "InvalidIgdbId";
+        public const string InvalidSearchTerm = "InvalidSearchTerm";
+        public const string InvalidSearchLimit = "InvalidSearchLimit";
+        public const string InvalidSearchOffset = "InvalidSearchOffset";
     }
 
     public static class Validation

@@ -1,4 +1,5 @@
 ﻿using System.Net;
+using System.Threading;
 using System.Threading.Tasks;
 using AutoFixture;
 using Microsoft.Extensions.Logging;
@@ -103,6 +104,32 @@ public class IgdbServiceTests
         //ASSERT
         Assert.That(res.IsSuccess, Is.False);
         _logger.ReceivedLog(LogLevel.Error, "Getting Twitch access token failed");
+    }
+
+    [Test]
+    public async Task CallIgdb_PassesCancellationTokenToIgdbApi()
+    {
+        //ARRANGE
+        using var cts = new CancellationTokenSource();
+        var endpoint = _fixture.Create<IgdbEndpoint>();
+        var query = _fixture.Create<string>();
+        var twitchClientId = _fixture.Create<string>();
+        var twitchToken = _fixture.Create<TwitchToken>();
+
+        _twitchAuthService.GetClientId().Returns(twitchClientId);
+        _twitchAuthService.GetAccessToken().Returns(ValueResult<TwitchToken>.Success(twitchToken));
+
+        var apiResponse = RefitHelper.ApiResponseSubstitute(HttpStatusCode.OK, _fixture.Create<TestIgdbData>());
+        _igdbApi.Endpoint<TestIgdbData>(endpoint.Endpoint, twitchToken.AccessToken, twitchClientId, query, cts.Token).Returns(apiResponse);
+
+        var igdbService = new IgdbService(_logger, _igdbApi, _twitchAuthService);
+
+        //ACT
+        var res = await igdbService.CallIgdb<TestIgdbData>(endpoint, query, cts.Token);
+
+        //ASSERT
+        Assert.That(res.IsSuccess, Is.True);
+        await _igdbApi.Received(1).Endpoint<TestIgdbData>(endpoint.Endpoint, twitchToken.AccessToken, twitchClientId, query, cts.Token);
     }
 
     public class TestIgdbData

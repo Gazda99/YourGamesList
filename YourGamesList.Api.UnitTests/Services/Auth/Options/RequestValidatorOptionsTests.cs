@@ -43,6 +43,7 @@ public class RequestValidatorOptionsTests
                 .With(x => x.MinimumAge, 18)
                 .With(x => x.MaximumAge, 120)
                 .Create())
+            .With(x => x.Games, new GamesValidatorOptions())
             .Create();
 
         var validator = new UserValuesValidatorOptionsValidator();
@@ -420,6 +421,67 @@ public class RequestValidatorOptionsTests
         Assert.That(res.IsValid, Is.False);
         Assert.That(res.Errors, Is.Not.Null);
         res.ShouldHaveValidationErrorFor(x => x.MaximumAge);
+    }
+
+    #endregion
+
+    #region Games
+
+    [Test]
+    public void Validate_DefaultGamesOptions_IsValid()
+    {
+        //ACT
+        var res = new GamesValidatorOptionsValidator().TestValidate(new GamesValidatorOptions());
+
+        //ASSERT
+        Assert.That(res.IsValid, Is.True);
+    }
+
+    [Test]
+    [TestCase(0)]
+    [TestCase(-1)]
+    public void Validate_InvalidMinimumSearchTermLength_ReturnsFalse(int minimumSearchTermLength)
+    {
+        //ARRANGE
+        var options = new GamesValidatorOptions { MinimumSearchTermLength = minimumSearchTermLength };
+
+        //ACT
+        var res = new GamesValidatorOptionsValidator().TestValidate(options);
+
+        //ASSERT
+        Assert.That(res.IsValid, Is.False);
+        res.ShouldHaveValidationErrorFor(x => x.MinimumSearchTermLength);
+    }
+
+    [Test]
+    [TestCase(0)]
+    [TestCase(501)]
+    public void Validate_InvalidMaximumSearchLimit_ReturnsFalse(int maximumSearchLimit)
+    {
+        //ARRANGE
+        var options = new GamesValidatorOptions { MaximumSearchLimit = maximumSearchLimit };
+
+        //ACT
+        var res = new GamesValidatorOptionsValidator().TestValidate(options);
+
+        //ASSERT
+        Assert.That(res.IsValid, Is.False);
+        res.ShouldHaveValidationErrorFor(x => x.MaximumSearchLimit);
+    }
+
+    [Test]
+    public void Validate_SearchTermMinimumBiggerThanMaximum_ReturnsFalse()
+    {
+        //ARRANGE
+        var options = new GamesValidatorOptions { MinimumSearchTermLength = 10, MaximumSearchTermLength = 5 };
+
+        //ACT
+        var res = new GamesValidatorOptionsValidator().TestValidate(options);
+
+        //ASSERT
+        Assert.That(res.IsValid, Is.False);
+        Assert.That(res.Errors.Select(e => e.ErrorMessage),
+            Has.Member("Minimum search term length must be less or equal than maximum search term length."));
     }
 
     #endregion

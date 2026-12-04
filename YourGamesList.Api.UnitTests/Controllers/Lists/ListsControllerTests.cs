@@ -502,6 +502,60 @@ public class ListsControllerTests
     }
 
     [Test]
+    public async Task AddGameListEntry_GameNotFoundInIgdb_ReturnsNotFound()
+    {
+        //ARRANGE
+        var error = _fixture.Create<Error>();
+        _domainErrorMapper.Map(ListsError.GameNotFound).Returns(error);
+        _listsManagerService.AddGameListEntry(Arg.Any<AddGameListEntryParams>())
+            .Returns(CombinedResult<Guid, ListsError>.Failure(ListsError.GameNotFound));
+
+        //ACT
+        var result = await CreateController().AddGameListEntry(new AddGameListEntryRequest
+        {
+            UserInformation = CreateUserInformation(),
+            ListId = Guid.NewGuid(),
+            Body = new AddGameListEntryRequestBody
+            {
+                CompletionStatus = CompletionStatusDto.Played,
+                IgdbId = 123
+            }
+        });
+
+        //ASSERT
+        var objectResult = result as ObjectResult;
+        Assert.That(objectResult?.StatusCode, Is.EqualTo(StatusCodes.Status404NotFound));
+        Assert.That(((ErrorResponse)objectResult!.Value!).Errors.Single(), Is.SameAs(error));
+    }
+
+    [Test]
+    public async Task AddGameListEntry_IgdbUnavailable_ReturnsServiceUnavailable()
+    {
+        //ARRANGE
+        var error = _fixture.Create<Error>();
+        _domainErrorMapper.Map(ListsError.ExternalServiceUnavailable).Returns(error);
+        _listsManagerService.AddGameListEntry(Arg.Any<AddGameListEntryParams>())
+            .Returns(CombinedResult<Guid, ListsError>.Failure(ListsError.ExternalServiceUnavailable));
+
+        //ACT
+        var result = await CreateController().AddGameListEntry(new AddGameListEntryRequest
+        {
+            UserInformation = CreateUserInformation(),
+            ListId = Guid.NewGuid(),
+            Body = new AddGameListEntryRequestBody
+            {
+                CompletionStatus = CompletionStatusDto.Played,
+                IgdbId = 123
+            }
+        });
+
+        //ASSERT
+        var objectResult = result as ObjectResult;
+        Assert.That(objectResult?.StatusCode, Is.EqualTo(StatusCodes.Status503ServiceUnavailable));
+        Assert.That(((ErrorResponse)objectResult!.Value!).Errors.Single(), Is.SameAs(error));
+    }
+
+    [Test]
     public async Task GetGameListEntry_Success_ReturnsEntryAndPassesParams()
     {
         //ARRANGE

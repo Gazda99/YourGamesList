@@ -1,4 +1,5 @@
 ﻿using System.Net;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using YourGamesList.Api.Services.Twitch;
@@ -12,7 +13,7 @@ public interface IIgdbService
     /// <summary>
     /// Sends a query to IGDB and returns the response.
     /// </summary>
-    Task<ValueResult<TResponseFormat>> CallIgdb<TResponseFormat>(IgdbEndpoint endpoint, string query) where TResponseFormat : class;
+    Task<ValueResult<TResponseFormat>> CallIgdb<TResponseFormat>(IgdbEndpoint endpoint, string query, CancellationToken cancellationToken = default) where TResponseFormat : class;
 }
 
 public class IgdbService : IIgdbService
@@ -28,7 +29,7 @@ public class IgdbService : IIgdbService
         _twitchAuthService = twitchAuthService;
     }
 
-    public async Task<ValueResult<TResponseFormat>> CallIgdb<TResponseFormat>(IgdbEndpoint endpoint, string query) where TResponseFormat : class
+    public async Task<ValueResult<TResponseFormat>> CallIgdb<TResponseFormat>(IgdbEndpoint endpoint, string query, CancellationToken cancellationToken = default) where TResponseFormat : class
     {
         var clientId = _twitchAuthService.GetClientId();
         var accessToken = await _twitchAuthService.GetAccessToken();
@@ -41,7 +42,7 @@ public class IgdbService : IIgdbService
         _logger.LogInformation("Calling IGDB API Endpoint: {IgdbEndpoint}", endpoint.Endpoint);
 
         var callResult = await _igdbApi.TryRefit(
-            () => _igdbApi.Endpoint<TResponseFormat>(endpoint.Endpoint, accessToken.Value.AccessToken, clientId, query),
+            () => _igdbApi.Endpoint<TResponseFormat>(endpoint.Endpoint, accessToken.Value.AccessToken, clientId, query, cancellationToken),
             _logger,
             $"IGDB API '{endpoint.Endpoint}'"
         );

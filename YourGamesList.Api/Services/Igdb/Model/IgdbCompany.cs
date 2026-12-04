@@ -1,6 +1,8 @@
-﻿namespace YourGamesList.Api.Services.Igdb.Model;
+﻿using System.Text.Json.Serialization;
+
+namespace YourGamesList.Api.Services.Igdb.Model;
 
 public class IgdbCompany
 {
-    public string Name { get; init; } = string.Empty;
+    [JsonPropertyName("name")] public string Name { get; init; } = string.Empty;
 }
