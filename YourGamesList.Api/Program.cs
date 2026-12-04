@@ -13,6 +13,7 @@ public class Program
         var app = AppBuilder.GetApp(args);
 
         app.UseMiddleware<CorrelationIdMiddleware>();
+        app.UseMiddleware<ExceptionMiddleware>();
 
         // Configure the HTTP request pipeline.
         if (app.Environment.IsDevelopment())
@@ -25,7 +26,6 @@ public class Program
         app.UseAuthentication();
         app.UseMiddleware<UserInformationLoggingMiddleware>();
         app.UseAuthorization();
-        app.UseMiddleware<ExceptionMiddleware>();
 
         app.MapControllers();
 
