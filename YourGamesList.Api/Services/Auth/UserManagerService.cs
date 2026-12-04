@@ -49,7 +49,7 @@ public class UserManagerService : IUserManagerService
     private readonly IPasswordHasher _passwordHasher;
     private readonly TimeProvider _timeProvider;
     private readonly IVerificationTokenHasher _verificationTokenHasher;
-    private readonly IVerificationEmailSender _verificationEmailSender;
+    private readonly IVerificationEmailQueue _verificationEmailQueue;
     private readonly ITokenProvider _tokenProvider;
     private readonly IDefaultListsCreator _defaultListsCreator;
     private readonly YourGamesListDbContext _yglDbContext;
@@ -60,7 +60,7 @@ public class UserManagerService : IUserManagerService
         IPasswordHasher passwordHasher,
         TimeProvider timeProvider,
         IVerificationTokenHasher verificationTokenHasher,
-        IVerificationEmailSender verificationEmailSender,
+        IVerificationEmailQueue verificationEmailQueue,
         ITokenProvider tokenProvider,
         IDefaultListsCreator defaultListsCreator
     )
@@ -70,7 +70,7 @@ public class UserManagerService : IUserManagerService
         _passwordHasher = passwordHasher;
         _timeProvider = timeProvider;
         _verificationTokenHasher = verificationTokenHasher;
-        _verificationEmailSender = verificationEmailSender;
+        _verificationEmailQueue = verificationEmailQueue;
         _tokenProvider = tokenProvider;
         _defaultListsCreator = defaultListsCreator;
         _yglDbContext = yglDbContext;
@@ -221,18 +221,19 @@ public class UserManagerService : IUserManagerService
         await _yglDbContext.SaveChangesAsync();
         _logger.LogInformation("Added user to database");
 
-        // Email is sent only after the user is persisted, so the link always points to an existing verification.
+        // Email is queued only after the user is persisted, so the link always points to an existing verification.
+        // Sending happens in VerificationEmailBackgroundService, which also removes the pending user if every attempt fails.
         if (emailVerificationToken.HasValue)
         {
-            var wasEmailSent = await _verificationEmailSender.SendVerificationEmail(email, username, emailVerificationToken.Value.RawToken);
-            if (!wasEmailSent)
+            var message = new VerificationEmailMessage(user.Id, email, username, emailVerificationToken.Value.RawToken);
+            if (!_verificationEmailQueue.TryEnqueue(message))
             {
-                _logger.LogWarning("Email verification was not sent!");
+                _logger.LogWarning("Email verification could not be queued!");
                 await RemoveUserAfterFailedEmail(user);
                 return CombinedResult<Guid, UserAuthError>.Failure(UserAuthError.InternalServerError);
             }
 
-            _logger.LogInformation("Email verification sent!");
+            _logger.LogInformation("Email verification queued.");
         }
 
         return CombinedResult<Guid, UserAuthError>.Success(user.Id);
@@ -245,12 +246,12 @@ public class UserManagerService : IUserManagerService
             // Db cascades remove the email verification and default lists.
             _yglDbContext.Users.Remove(user);
             await _yglDbContext.SaveChangesAsync();
-            _logger.LogInformation("Removed user from database after failed email verification sending.");
+            _logger.LogInformation("Removed user from database after failed email verification queueing.");
         }
         catch (Exception ex)
         {
             // User stays Pending with ExpiryAt, so it becomes replaceable by Register once expired.
-            _logger.LogError(ex, "Failed to remove user from database after failed email verification sending.");
+            _logger.LogError(ex, "Failed to remove user from database after failed email verification queueing.");
         }
     }
 

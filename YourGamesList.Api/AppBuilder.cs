@@ -122,6 +122,8 @@ public static class AppBuilder
         services.AddSingleton<IVerificationTokenHasher, VerificationTokenHasher>();
         services.AddSingleton<ISmtpClientFactory, SmtpClientFactory>();
         services.AddScoped<IVerificationEmailSender, VerificationEmailSender>();
+        services.AddSingleton<IVerificationEmailQueue, VerificationEmailQueue>();
+        services.AddHostedService<VerificationEmailBackgroundService>();
         services.AddScoped<IUserManagerService, UserManagerService>();
         services.AddScoped<ISecurityStampValidator, SecurityStampValidator>();
         

@@ -27,7 +27,7 @@ public class UserManagerServiceTests
     private IPasswordHasher _passwordHasher;
     private FakeTimeProvider _timeProvider;
     private IVerificationTokenHasher _verificationTokenHasher;
-    private IVerificationEmailSender _verificationEmailSender;
+    private IVerificationEmailQueue _verificationEmailQueue;
     private ITokenProvider _tokenProvider;
     private IDefaultListsCreator _defaultListsCreator;
     private YourGamesListDbContext _dbContext;
@@ -42,7 +42,8 @@ public class UserManagerServiceTests
         _passwordHasher = Substitute.For<IPasswordHasher>();
         _timeProvider = new FakeTimeProvider();
         _verificationTokenHasher = Substitute.For<IVerificationTokenHasher>();
-        _verificationEmailSender = Substitute.For<IVerificationEmailSender>();
+        _verificationEmailQueue = Substitute.For<IVerificationEmailQueue>();
+        _verificationEmailQueue.TryEnqueue(Arg.Any<VerificationEmailMessage>()).Returns(true);
         _tokenProvider = Substitute.For<ITokenProvider>();
         _defaultListsCreator = Substitute.For<IDefaultListsCreator>();
 
@@ -358,7 +359,7 @@ public class UserManagerServiceTests
     }
 
     [Test]
-    public async Task Register_EmailConfirmationEnabled_EmailSendingFails_ReturnsInternalServerError()
+    public async Task Register_EmailConfirmationEnabled_EmailQueueFull_ReturnsInternalServerError()
     {
         //ARRANGE
         _options.Value.Returns(new UserManagerServiceOptions
@@ -369,7 +370,7 @@ public class UserManagerServiceTests
 
         _passwordHasher.HashPassword(Arg.Any<string>()).Returns(ValueResult<string>.Success("hashed_password"));
         _verificationTokenHasher.GenerateToken().Returns(("raw_token", "hashed_token"));
-        _verificationEmailSender.SendVerificationEmail(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>()).Returns(Task.FromResult(false));
+        _verificationEmailQueue.TryEnqueue(Arg.Any<VerificationEmailMessage>()).Returns(false);
 
         var dto = new UserRegisterParams()
         {
@@ -392,12 +393,12 @@ public class UserManagerServiceTests
         await _defaultListsCreator.Received(1).AddDefaultListsToGivenUser(_dbContext, Arg.Any<User>());
 
         _logger.ReceivedLog(LogLevel.Information, $"Email confirmation is enabled. Proceeding with adding the User with status {nameof(UserStatus.Pending)}");
-        _logger.ReceivedLog(LogLevel.Warning, "Email verification was not sent!");
-        _logger.ReceivedLog(LogLevel.Information, "Removed user from database after failed email verification sending.");
+        _logger.ReceivedLog(LogLevel.Warning, "Email verification could not be queued!");
+        _logger.ReceivedLog(LogLevel.Information, "Removed user from database after failed email verification queueing.");
     }
 
     [Test]
-    public async Task Register_EmailConfirmationEnabled_SavesUserBeforeSendingEmail()
+    public async Task Register_EmailConfirmationEnabled_SavesUserBeforeQueueingEmail()
     {
         //ARRANGE
         const string email = "new@example.com";
@@ -413,11 +414,11 @@ public class UserManagerServiceTests
 
         var userSavedBeforeEmail = false;
         var verificationSavedBeforeEmail = false;
-        _verificationEmailSender.SendVerificationEmail(email, Arg.Any<string>(), "raw_token").Returns(_ =>
+        _verificationEmailQueue.TryEnqueue(Arg.Is<VerificationEmailMessage>(m => m.Email == email && m.RawToken == "raw_token")).Returns(_ =>
         {
             userSavedBeforeEmail = _dbContext.Users.AsNoTracking().Any(u => u.Email == email);
             verificationSavedBeforeEmail = _dbContext.EmailVerifications.AsNoTracking().Any(v => v.Token == "hashed_token");
-            return Task.FromResult(true);
+            return true;
         });
         var service = CreateService();
 
@@ -431,7 +432,7 @@ public class UserManagerServiceTests
     }
 
     [Test]
-    public async Task Register_EmailConfirmationEnabled_EmailSendingSucceeds_CreatesPendingUserAndVerification()
+    public async Task Register_EmailConfirmationEnabled_EmailQueued_CreatesPendingUserAndVerification()
     {
         //ARRANGE
         var now = DateTimeOffset.UtcNow;
@@ -450,7 +451,6 @@ public class UserManagerServiceTests
 
         _passwordHasher.HashPassword(password).Returns(ValueResult<string>.Success("hashed_password"));
         _verificationTokenHasher.GenerateToken().Returns((rawToken, "hashed_token_123"));
-        _verificationEmailSender.SendVerificationEmail(email, username, rawToken).Returns(Task.FromResult(true));
 
         var dto = new UserRegisterParams()
         {
@@ -480,9 +480,10 @@ public class UserManagerServiceTests
         Assert.That(dbVerification.Token, Is.EqualTo("hashed_token_123"));
         Assert.That(dbVerification.ExpiryAt, Is.EqualTo(now + TimeSpan.FromMinutes(30)));
         await _defaultListsCreator.Received(1).AddDefaultListsToGivenUser(_dbContext, dbUser);
+        _verificationEmailQueue.Received(1).TryEnqueue(new VerificationEmailMessage(dbUser.Id, email, username, rawToken));
 
         _logger.ReceivedLog(LogLevel.Information, $"Email confirmation is enabled. Proceeding with adding the User with status {nameof(UserStatus.Pending)}");
-        _logger.ReceivedLog(LogLevel.Information, "Email verification sent!");
+        _logger.ReceivedLog(LogLevel.Information, "Email verification queued.");
         _logger.ReceivedLog(LogLevel.Information, "Added user to database");
     }
 
@@ -1145,7 +1146,7 @@ public class UserManagerServiceTests
             _passwordHasher,
             _timeProvider,
             _verificationTokenHasher,
-            _verificationEmailSender,
+            _verificationEmailQueue,
             _tokenProvider,
             _defaultListsCreator
         );

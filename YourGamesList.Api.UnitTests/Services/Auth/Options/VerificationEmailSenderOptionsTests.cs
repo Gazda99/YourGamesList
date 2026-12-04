@@ -1,4 +1,5 @@
-﻿using AutoFixture;
+﻿using System;
+using AutoFixture;
 using FluentValidation.TestHelper;
 using YourGamesList.Api.Services.Auth.Options;
 
@@ -20,6 +21,8 @@ public class VerificationEmailSenderOptionsTests
         //ARRANGE
         var options = _fixture.Build<VerificationEmailSenderOptions>()
             .With(x => x.YglUrl, "http://127.0.0.1")
+            .With(x => x.RetryCount, 2)
+            .With(x => x.RetryDelay, TimeSpan.FromSeconds(10))
             .WithAutoProperties()
             .Create();
 
@@ -30,6 +33,84 @@ public class VerificationEmailSenderOptionsTests
 
         //ASSERT
         Assert.That(res.IsValid, Is.True);
+    }
+
+    [TestCase(VerificationEmailSenderOptionsValidator.MinimumRetryCount)]
+    [TestCase(VerificationEmailSenderOptionsValidator.MaximumRetryCount)]
+    public void Validate_RetryCountAtBounds_IsValid(int retryCount)
+    {
+        //ARRANGE
+        var options = _fixture.Build<VerificationEmailSenderOptions>()
+            .With(x => x.RetryCount, retryCount)
+            .WithAutoProperties()
+            .Create();
+
+        var validator = new VerificationEmailSenderOptionsValidator();
+
+        //ACT
+        var res = validator.TestValidate(options);
+
+        //ASSERT
+        res.ShouldNotHaveValidationErrorFor(x => x.RetryCount);
+    }
+
+    [TestCase(VerificationEmailSenderOptionsValidator.MinimumRetryCount - 1)]
+    [TestCase(VerificationEmailSenderOptionsValidator.MaximumRetryCount + 1)]
+    public void Validate_RetryCountOutOfBounds_ReturnsFalse(int retryCount)
+    {
+        //ARRANGE
+        var options = _fixture.Build<VerificationEmailSenderOptions>()
+            .With(x => x.RetryCount, retryCount)
+            .WithAutoProperties()
+            .Create();
+
+        var validator = new VerificationEmailSenderOptionsValidator();
+
+        //ACT
+        var res = validator.TestValidate(options);
+
+        //ASSERT
+        Assert.That(res.IsValid, Is.False);
+        res.ShouldHaveValidationErrorFor(x => x.RetryCount);
+    }
+
+    [TestCase(0)]
+    [TestCase(300)]
+    public void Validate_RetryDelayAtBounds_IsValid(int seconds)
+    {
+        //ARRANGE
+        var options = _fixture.Build<VerificationEmailSenderOptions>()
+            .With(x => x.RetryDelay, TimeSpan.FromSeconds(seconds))
+            .WithAutoProperties()
+            .Create();
+
+        var validator = new VerificationEmailSenderOptionsValidator();
+
+        //ACT
+        var res = validator.TestValidate(options);
+
+        //ASSERT
+        res.ShouldNotHaveValidationErrorFor(x => x.RetryDelay);
+    }
+
+    [TestCase(-1)]
+    [TestCase(301)]
+    public void Validate_RetryDelayOutOfBounds_ReturnsFalse(int seconds)
+    {
+        //ARRANGE
+        var options = _fixture.Build<VerificationEmailSenderOptions>()
+            .With(x => x.RetryDelay, TimeSpan.FromSeconds(seconds))
+            .WithAutoProperties()
+            .Create();
+
+        var validator = new VerificationEmailSenderOptionsValidator();
+
+        //ACT
+        var res = validator.TestValidate(options);
+
+        //ASSERT
+        Assert.That(res.IsValid, Is.False);
+        res.ShouldHaveValidationErrorFor(x => x.RetryDelay);
     }
     
     [Test]
