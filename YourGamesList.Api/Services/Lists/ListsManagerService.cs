@@ -723,7 +723,7 @@ public class ListsManagerService : IListsManagerService
 
     /// <summary>
     /// Fills <see cref="GamesListEntryDto.Game"/> for all given entries with a single games lookup.
-    /// When IGDB is unavailable, entries that are not cached keep <c>Game = null</c>; the caller still gets its own data.
+    /// When the games lookup fails, all entries keep <c>Game = null</c>; the caller still gets its own data.
     /// </summary>
     private async Task EnrichWithGames(IEnumerable<GamesListEntryDto> entries)
     {
@@ -733,17 +733,17 @@ public class ListsManagerService : IListsManagerService
             return;
         }
 
-        var lookup = await _gamesService.GetByIds(entriesList.Select(entry => entry.IgdbId));
+        var gamesResult = await _gamesService.GetByIds(entriesList.Select(entry => entry.IgdbId));
+        if (gamesResult.IsFailure)
+        {
+            _logger.LogWarning("Games lookup failed with {GamesError}. Returning {EntriesCount} list entries without game data.",
+                gamesResult.Error, entriesList.Count);
+            return;
+        }
 
         foreach (var entry in entriesList)
         {
-            entry.Game = lookup.Games.GetValueOrDefault(entry.IgdbId);
-        }
-
-        if (lookup.IgdbFailed)
-        {
-            _logger.LogWarning("IGDB is unavailable. Returning {MissingCount} of {EntriesCount} list entries without game data.",
-                entriesList.Count(entry => entry.Game is null), entriesList.Count);
+            entry.Game = gamesResult.Value.GetValueOrDefault(entry.IgdbId);
         }
     }
 

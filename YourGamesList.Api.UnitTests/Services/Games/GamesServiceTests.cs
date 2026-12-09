@@ -50,11 +50,11 @@ public class GamesServiceTests
         SetCached(CreateGameDto(1), CreateGameDto(2));
 
         //ACT
-        var lookup = await CreateService().GetByIds([1, 2]);
+        var result = await CreateService().GetByIds([1, 2]);
 
         //ASSERT
-        Assert.That(lookup.IgdbFailed, Is.False);
-        Assert.That(lookup.Games.Keys, Is.EquivalentTo(new long[] { 1, 2 }));
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(result.Value!.Keys, Is.EquivalentTo(new long[] { 1, 2 }));
         await _igdbGamesService.DidNotReceiveWithAnyArgs().GetGamesByIds(default!, default);
     }
 
@@ -67,12 +67,12 @@ public class GamesServiceTests
             .Returns(ValueResult<IgdbGame[]>.Success([new IgdbGame { Id = 2, Name = "Two" }, new IgdbGame { Id = 3, Name = "Three" }]));
 
         //ACT
-        var lookup = await CreateService().GetByIds([1, 2, 3]);
+        var result = await CreateService().GetByIds([1, 2, 3]);
 
         //ASSERT
-        Assert.That(lookup.IgdbFailed, Is.False);
-        Assert.That(lookup.Games.Keys, Is.EquivalentTo(new long[] { 1, 2, 3 }));
-        Assert.That(lookup.Games[2].Name, Is.EqualTo("Two"));
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(result.Value!.Keys, Is.EquivalentTo(new long[] { 1, 2, 3 }));
+        Assert.That(result.Value![2].Name, Is.EqualTo("Two"));
         await _igdbGamesService.Received(1).GetGamesByIds(
             Arg.Is<IEnumerable<long>>(ids => ids.OrderBy(id => id).SequenceEqual(new long[] { 2, 3 })),
             Arg.Any<CancellationToken>());
@@ -91,10 +91,10 @@ public class GamesServiceTests
             .Returns(ValueResult<IgdbGame[]>.Success([new IgdbGame { Id = 1 }]));
 
         //ACT
-        var lookup = await CreateService().GetByIds([1, 1, 1]);
+        var result = await CreateService().GetByIds([1, 1, 1]);
 
         //ASSERT
-        Assert.That(lookup.Games, Has.Count.EqualTo(1));
+        Assert.That(result.Value!, Has.Count.EqualTo(1));
         await _cacheProvider.Received(1).Get<GameDto>("igdb:game:v1:1", Arg.Any<CancellationToken>());
         await _igdbGamesService.Received(1).GetGamesByIds(Arg.Is<IEnumerable<long>>(ids => ids.SequenceEqual(new long[] { 1 })),
             Arg.Any<CancellationToken>());
@@ -104,17 +104,17 @@ public class GamesServiceTests
     public async Task GetByIds_NoIds_ReturnsEmptyWithoutCallingCacheOrIgdb()
     {
         //ACT
-        var lookup = await CreateService().GetByIds([]);
+        var result = await CreateService().GetByIds([]);
 
         //ASSERT
-        Assert.That(lookup.Games, Is.Empty);
-        Assert.That(lookup.IgdbFailed, Is.False);
+        Assert.That(result.Value!, Is.Empty);
+        Assert.That(result.IsSuccess, Is.True);
         await _cacheProvider.DidNotReceiveWithAnyArgs().Get<GameDto>(default!, default);
         await _igdbGamesService.DidNotReceiveWithAnyArgs().GetGamesByIds(default!, default);
     }
 
     [Test]
-    public async Task GetByIds_IgdbFails_ReturnsCachedGamesAndFlagsFailure()
+    public async Task GetByIds_IgdbFails_ReturnsExternalServiceUnavailable()
     {
         //ARRANGE
         SetCached(CreateGameDto(1));
@@ -122,12 +122,28 @@ public class GamesServiceTests
             .Returns(ValueResult<IgdbGame[]>.Failure());
 
         //ACT
-        var lookup = await CreateService().GetByIds([1, 2]);
+        var result = await CreateService().GetByIds([1, 2]);
 
         //ASSERT
-        Assert.That(lookup.IgdbFailed, Is.True);
-        Assert.That(lookup.Games.Keys, Is.EquivalentTo(new long[] { 1 }));
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(GamesError.ExternalServiceUnavailable));
         _logger.ReceivedLog(LogLevel.Warning, "Could not fetch 1 games from IGDB.");
+    }
+
+    [Test]
+    public async Task GetByIds_AllCachedAndIgdbDown_ReturnsFullResult()
+    {
+        //ARRANGE
+        SetCached(CreateGameDto(1), CreateGameDto(2));
+        _igdbGamesService.GetGamesByIds(Arg.Any<IEnumerable<long>>(), Arg.Any<CancellationToken>())
+            .Returns(ValueResult<IgdbGame[]>.Failure());
+
+        //ACT
+        var result = await CreateService().GetByIds([1, 2]);
+
+        //ASSERT
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(result.Value!.Keys, Is.EquivalentTo(new long[] { 1, 2 }));
     }
 
     [Test]
@@ -138,12 +154,12 @@ public class GamesServiceTests
             .Returns(ValueResult<IgdbGame[]>.Success([]));
 
         //ACT
-        var lookup = await CreateService().GetByIds([404]);
+        var result = await CreateService().GetByIds([404]);
 
         //ASSERT
-        Assert.That(lookup.IgdbFailed, Is.False);
-        Assert.That(lookup.Games, Is.Empty);
-        _logger.ReceivedLog(LogLevel.Information, "1 requested games do not exist in IGDB.");
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(result.Value!, Is.Empty);
+        _logger.ReceivedLog(LogLevel.Information, "1 requested games do not exist in IGDB: 404.");
     }
 
     [Test]
@@ -156,10 +172,10 @@ public class GamesServiceTests
             .Returns(ValueResult<IgdbGame[]>.Success([new IgdbGame { Id = 1 }]));
 
         //ACT
-        var lookup = await CreateService().GetByIds([1]);
+        var result = await CreateService().GetByIds([1]);
 
         //ASSERT
-        Assert.That(lookup.Games.Keys, Is.EquivalentTo(new long[] { 1 }));
+        Assert.That(result.Value!.Keys, Is.EquivalentTo(new long[] { 1 }));
         _logger.ReceivedLog(LogLevel.Warning, "Reading game 1 from cache failed. Treating as cache miss.", ex => ex is InvalidOperationException);
     }
 
@@ -173,10 +189,10 @@ public class GamesServiceTests
             .Returns(ValueResult<IgdbGame[]>.Success([new IgdbGame { Id = 1 }]));
 
         //ACT
-        var lookup = await CreateService().GetByIds([1]);
+        var result = await CreateService().GetByIds([1]);
 
         //ASSERT
-        Assert.That(lookup.Games.Keys, Is.EquivalentTo(new long[] { 1 }));
+        Assert.That(result.Value!.Keys, Is.EquivalentTo(new long[] { 1 }));
         _logger.ReceivedLog(LogLevel.Warning, "Writing game 1 to cache failed.", ex => ex is InvalidOperationException);
     }
 
@@ -228,6 +244,19 @@ public class GamesServiceTests
         //ASSERT
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(GamesError.GameNotFound));
+    }
+
+    [Test]
+    public async Task GetById_CachedGame_DoesNotCallIgdb()
+    {
+        //ARRANGE
+        SetCached(CreateGameDto(7));
+
+        //ACT
+        await CreateService().GetById(new GetGameParams { IgdbId = 7 });
+
+        //ASSERT
+        await _igdbGamesService.DidNotReceiveWithAnyArgs().GetGamesByIds(default!, default);
     }
 
     [Test]

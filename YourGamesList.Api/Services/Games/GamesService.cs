@@ -19,9 +19,10 @@ public interface IGamesService
 {
     /// <summary>
     /// Resolves IGDB IDs to games, using the cache first and fetching only the misses from IGDB.
-    /// Never fails: when IGDB is unavailable, cached games are still returned and <see cref="GamesLookup.IgdbFailed"/> is set.
+    /// IDs that IGDB does not know are absent from the result. Fails with <see cref="GamesError.ExternalServiceUnavailable"/>
+    /// when IGDB is needed for cache misses but cannot be reached.
     /// </summary>
-    Task<GamesLookup> GetByIds(IEnumerable<long> igdbIds, CancellationToken cancellationToken = default);
+    Task<CombinedResult<IReadOnlyDictionary<long, GameDto>, GamesError>> GetByIds(IEnumerable<long> igdbIds, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Gets a single game by its IGDB ID.
@@ -56,13 +57,13 @@ public class GamesService : IGamesService
         _options = options;
     }
 
-    public async Task<GamesLookup> GetByIds(IEnumerable<long> igdbIds, CancellationToken cancellationToken = default)
+    public async Task<CombinedResult<IReadOnlyDictionary<long, GameDto>, GamesError>> GetByIds(IEnumerable<long> igdbIds, CancellationToken cancellationToken = default)
     {
         var distinctIds = igdbIds.Distinct().ToArray();
         var games = new Dictionary<long, GameDto>(distinctIds.Length);
         if (distinctIds.Length == 0)
         {
-            return new GamesLookup(games, IgdbFailed: false);
+            return CombinedResult<IReadOnlyDictionary<long, GameDto>, GamesError>.Success(games);
         }
 
         var missingIds = new List<long>();
@@ -84,14 +85,14 @@ public class GamesService : IGamesService
 
         if (missingIds.Count == 0)
         {
-            return new GamesLookup(games, IgdbFailed: false);
+            return CombinedResult<IReadOnlyDictionary<long, GameDto>, GamesError>.Success(games);
         }
 
         var igdbResult = await _igdbGamesService.GetGamesByIds(missingIds, cancellationToken);
         if (igdbResult.IsFailure)
         {
             _logger.LogWarning("Could not fetch {MissingCount} games from IGDB.", missingIds.Count);
-            return new GamesLookup(games, IgdbFailed: true);
+            return CombinedResult<IReadOnlyDictionary<long, GameDto>, GamesError>.Failure(GamesError.ExternalServiceUnavailable);
         }
 
         foreach (var igdbGame in igdbResult.Value!)
@@ -101,30 +102,29 @@ public class GamesService : IGamesService
             await TryCacheGame(game, cancellationToken);
         }
 
-        var notFoundCount = missingIds.Count(id => !games.ContainsKey(id));
-        if (notFoundCount > 0)
+        var notFoundIds = missingIds.Where(id => !games.ContainsKey(id)).ToList();
+        if (notFoundIds.Count > 0)
         {
-            _logger.LogInformation("{NotFoundCount} requested games do not exist in IGDB.", notFoundCount);
+            _logger.LogInformation("{NotFoundCount} requested games do not exist in IGDB: {NotFoundIds}.", notFoundIds.Count, notFoundIds);
         }
 
-        return new GamesLookup(games, IgdbFailed: false);
+        return CombinedResult<IReadOnlyDictionary<long, GameDto>, GamesError>.Success(games);
     }
 
     public async Task<CombinedResult<GameDto, GamesError>> GetById(GetGameParams getGameParams, CancellationToken cancellationToken = default)
     {
-        var lookup = await GetByIds([getGameParams.IgdbId], cancellationToken);
+        var gamesResult = await GetByIds([getGameParams.IgdbId], cancellationToken);
+        if (gamesResult.IsFailure)
+        {
+            return CombinedResult<GameDto, GamesError>.Failure(gamesResult.Error);
+        }
 
-        if (lookup.Games.TryGetValue(getGameParams.IgdbId, out var game))
+        if (gamesResult.Value.TryGetValue(getGameParams.IgdbId, out var game))
         {
             return CombinedResult<GameDto, GamesError>.Success(game);
         }
 
-        if (lookup.IgdbFailed)
-        {
-            return CombinedResult<GameDto, GamesError>.Failure(GamesError.ExternalServiceUnavailable);
-        }
-
-        _logger.LogInformation("Game {IgdbId} does not exist in IGDB.", getGameParams.IgdbId);
+        // Not-found IDs are already logged by GetByIds.
         return CombinedResult<GameDto, GamesError>.Failure(GamesError.GameNotFound);
     }
 

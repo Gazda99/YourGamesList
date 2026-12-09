@@ -40,7 +40,7 @@ public class ListsManagerServiceTests
         // By default IGDB knows every game but returns no details; tests that care about game data override this.
         _gamesService = Substitute.For<IGamesService>();
         _gamesService.GetByIds(Arg.Any<IEnumerable<long>>(), Arg.Any<CancellationToken>())
-            .Returns(new GamesLookup(new Dictionary<long, GameDto>(), IgdbFailed: false));
+            .Returns(CombinedResult<IReadOnlyDictionary<long, GameDto>, GamesError>.Success(new Dictionary<long, GameDto>()));
         _gamesService.GetById(Arg.Any<GetGameParams>(), Arg.Any<CancellationToken>())
             .Returns(x => CombinedResult<GameDto, GamesError>.Success(CreateGameDto(x.Arg<GetGameParams>().IgdbId)));
 
@@ -1880,7 +1880,7 @@ public class ListsManagerServiceTests
         CreateEntry(list, 200);
         _dbContext.GamesLists.Add(list);
         await _dbContext.SaveChangesAsync();
-        SetUpLookup(igdbFailed: false, CreateGameDto(100), CreateGameDto(200));
+        SetUpLookup(CreateGameDto(100), CreateGameDto(200));
 
         var result = await CreateService().Get(new GetListParams
         {
@@ -1896,7 +1896,7 @@ public class ListsManagerServiceTests
     }
 
     [Test]
-    public async Task Get_IgdbFailed_ReturnsListWithCachedGamesOnlyAndLogsWarning()
+    public async Task Get_GamesLookupFails_ReturnsListWithoutGamesAndLogsWarning()
     {
         var user = CreateUser();
         var list = CreateList(user, "My list");
@@ -1904,7 +1904,7 @@ public class ListsManagerServiceTests
         CreateEntry(list, 200);
         _dbContext.GamesLists.Add(list);
         await _dbContext.SaveChangesAsync();
-        SetUpLookup(igdbFailed: true, CreateGameDto(100));
+        SetUpLookupFailure(GamesError.ExternalServiceUnavailable);
 
         var result = await CreateService().Get(new GetListParams
         {
@@ -1913,9 +1913,9 @@ public class ListsManagerServiceTests
         });
 
         Assert.That(result.IsSuccess, Is.True);
-        Assert.That(result.Value!.GameListEntries.Single(entry => entry.IgdbId == 100).Game, Is.Not.Null);
-        Assert.That(result.Value.GameListEntries.Single(entry => entry.IgdbId == 200).Game, Is.Null);
-        _logger.ReceivedLog(LogLevel.Warning, "IGDB is unavailable. Returning 1 of 2 list entries without game data.");
+        Assert.That(result.Value!.GameListEntries, Has.Count.EqualTo(2));
+        Assert.That(result.Value.GameListEntries.All(entry => entry.Game is null), Is.True);
+        _logger.ReceivedLog(LogLevel.Warning, "Games lookup failed with ExternalServiceUnavailable. Returning 2 list entries without game data.");
     }
 
     [Test]
@@ -1946,7 +1946,7 @@ public class ListsManagerServiceTests
         CreateEntry(secondList, 200);
         _dbContext.GamesLists.AddRange(firstList, secondList);
         await _dbContext.SaveChangesAsync();
-        SetUpLookup(igdbFailed: false, CreateGameDto(100), CreateGameDto(200));
+        SetUpLookup(CreateGameDto(100), CreateGameDto(200));
 
         var result = await CreateService().GetSelf(new GetSelfListParams
         {
@@ -1966,7 +1966,7 @@ public class ListsManagerServiceTests
         CreateEntry(list, 100);
         _dbContext.GamesLists.Add(list);
         await _dbContext.SaveChangesAsync();
-        SetUpLookup(igdbFailed: false, CreateGameDto(100));
+        SetUpLookup(CreateGameDto(100));
 
         var result = await CreateService().Search(new SearchListsParams
         {
@@ -2004,7 +2004,7 @@ public class ListsManagerServiceTests
         var entry = CreateEntry(list, 100);
         _dbContext.GamesLists.Add(list);
         await _dbContext.SaveChangesAsync();
-        SetUpLookup(igdbFailed: false, CreateGameDto(100));
+        SetUpLookup(CreateGameDto(100));
 
         var result = await CreateService().GetGameListEntry(new GetGameListEntryParams
         {
@@ -2084,10 +2084,16 @@ public class ListsManagerServiceTests
         await _gamesService.DidNotReceiveWithAnyArgs().GetById(default!, default);
     }
 
-    private void SetUpLookup(bool igdbFailed, params GameDto[] games)
+    private void SetUpLookup(params GameDto[] games)
     {
         _gamesService.GetByIds(Arg.Any<IEnumerable<long>>(), Arg.Any<CancellationToken>())
-            .Returns(new GamesLookup(games.ToDictionary(game => game.IgdbId), igdbFailed));
+            .Returns(CombinedResult<IReadOnlyDictionary<long, GameDto>, GamesError>.Success(games.ToDictionary(game => game.IgdbId)));
+    }
+
+    private void SetUpLookupFailure(GamesError error)
+    {
+        _gamesService.GetByIds(Arg.Any<IEnumerable<long>>(), Arg.Any<CancellationToken>())
+            .Returns(CombinedResult<IReadOnlyDictionary<long, GameDto>, GamesError>.Failure(error));
     }
 
     private static GameDto CreateGameDto(long igdbId) => new()
