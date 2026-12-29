@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Threading.Tasks;
+using MailKit;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MimeKit;
