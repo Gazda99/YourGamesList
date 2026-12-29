@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Threading.Tasks;
 using AutoFixture;
+using MailKit;
 using MailKit.Net.Smtp;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -63,7 +64,7 @@ public class VerificationEmailSenderTests
         Assert.That(result, Is.True);
         await _smtpClient.Received(1).ConnectAsync(options.SmtpHost, options.SmtpPort, true);
         await _smtpClient.Received(1).AuthenticateAsync(options.Username, options.Password);
-        await _smtpClient.Received(1).SendAsync(Arg.Any<MimeMessage>());
+        await _smtpClient.Received(1).SendAsync(Arg.Any<ISendRequest>());
         await _smtpClient.Received(1).DisconnectAsync(true);
         _logger.ReceivedLog(LogLevel.Information, "Email with verification link successfully sent.");
     }
@@ -83,7 +84,7 @@ public class VerificationEmailSenderTests
         const string token = "token+with/special=chars";
 
         MimeMessage capturedMessage = null;
-        await _smtpClient.SendAsync(Arg.Do<MimeMessage>(msg => capturedMessage = msg));
+        await _smtpClient.SendAsync(Arg.Do<ISendRequest>(request => capturedMessage = request.Message));
 
         var sender = new VerificationEmailSender(_logger, _options, _smtpClientFactory);
 
@@ -129,7 +130,7 @@ public class VerificationEmailSenderTests
         var options = _fixture.Create<VerificationEmailSenderOptions>();
         _options.Value.Returns(options);
 
-        _smtpClient.SendAsync(Arg.Any<MimeMessage>())
+        _smtpClient.SendAsync(Arg.Any<ISendRequest>())
             .ThrowsAsync(new InvalidOperationException("Sending failed"));
 
         var sender = new VerificationEmailSender(_logger, _options, _smtpClientFactory);
