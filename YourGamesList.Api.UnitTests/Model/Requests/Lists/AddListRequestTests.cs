@@ -176,6 +176,61 @@ public class AddListRequestTests
         result.ShouldHaveValidationErrorFor(x => x.UserInformation);
     }
 
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("A short note")]
+    public void Validate_DescriptionNullOrWithinLimit_IsValid(string? description)
+    {
+        //ARRANGE
+        var request = new AddListRequest
+        {
+            UserInformation = CreateRequest("My games").UserInformation,
+            Body = new CreateListRequestBody("My games", Description: description)
+        };
+
+        //ACT
+        var result = CreateValidator().TestValidate(request);
+
+        //ASSERT
+        Assert.That(result.IsValid, Is.True);
+    }
+
+    [Test]
+    public void Validate_DescriptionAtMaximumLength_IsValid()
+    {
+        //ARRANGE
+        var request = new AddListRequest
+        {
+            UserInformation = CreateRequest("My games").UserInformation,
+            Body = new CreateListRequestBody("My games", Description: new string('a', 500))
+        };
+
+        //ACT
+        var result = CreateValidator().TestValidate(request);
+
+        //ASSERT
+        Assert.That(result.IsValid, Is.True);
+    }
+
+    [Test]
+    public void Validate_DescriptionTooLong_ReturnsInvalidListDescription()
+    {
+        //ARRANGE
+        var request = new AddListRequest
+        {
+            UserInformation = CreateRequest("My games").UserInformation,
+            Body = new CreateListRequestBody("My games", Description: new string('a', 501))
+        };
+
+        //ACT
+        var result = CreateValidator().TestValidate(request);
+
+        //ASSERT
+        Assert.That(result.IsValid, Is.False);
+        result.ShouldHaveValidationErrorFor(x => x.Body.Description)
+            .WithErrorCode(ErrorCodes.Lists.InvalidListDescription);
+    }
+
     private CreateListRequestValidator CreateValidator()
     {
         return new CreateListRequestValidator(_logger, _options);

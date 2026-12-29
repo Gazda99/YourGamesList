@@ -1,5 +1,6 @@
 ﻿using Microsoft.Extensions.Logging;
 using YourGamesList.Api.Services.Auth.Model;
+using YourGamesList.Api.Services.Games.Model;
 using YourGamesList.Api.Services.Lists.Model;
 using YourGamesList.Api.Services.YourGamesList.Model;
 using YourGamesList.Contracts.Responses;
@@ -22,6 +23,11 @@ public interface IDomainErrorMapper
     /// Maps a user error to an API error.
     /// </summary>
     Error Map(UsersError usersError);
+
+    /// <summary>
+    /// Maps a games error to an API error.
+    /// </summary>
+    Error Map(GamesError gamesError);
 }
 
 public class DomainErrorMapper : IDomainErrorMapper
@@ -95,6 +101,10 @@ public class DomainErrorMapper : IDomainErrorMapper
                 return Create(ErrorCodes.Lists.OwnershipInfoNotFound, "Ownership info was not found.");
             case ListsError.InvalidOwnershipInfoEmulation:
                 return Create(ErrorCodes.Lists.InvalidOwnershipInfoEmulation, "EmulatedOn can only be set when WasEmulated is true.");
+            case ListsError.GameNotFound:
+                return Create(ErrorCodes.Lists.GameNotFound, "Game with this IGDB ID does not exist.");
+            case ListsError.ExternalServiceUnavailable:
+                return CreateExternalServiceUnavailable();
             default:
                 _logger.LogInformation("Domain level error {DomainError} was not mapped. Defaulting to {ErrorCode}", listsError.ToString(),
                     ErrorCodes.General.InternalServerError);
@@ -115,6 +125,21 @@ public class DomainErrorMapper : IDomainErrorMapper
         }
     }
 
+    public Error Map(GamesError gamesError)
+    {
+        switch (gamesError)
+        {
+            case GamesError.GameNotFound:
+                return Create(ErrorCodes.Games.GameNotFound, "Game with this IGDB ID does not exist.");
+            case GamesError.ExternalServiceUnavailable:
+                return CreateExternalServiceUnavailable();
+            default:
+                _logger.LogInformation("Domain level error {DomainError} was not mapped. Defaulting to {ErrorCode}", gamesError.ToString(),
+                    ErrorCodes.General.InternalServerError);
+                return CreateInternalServerError();
+        }
+    }
+
     private static Error Create(string code, string description)
     {
         return new Error()
@@ -127,5 +152,10 @@ public class DomainErrorMapper : IDomainErrorMapper
     private static Error CreateInternalServerError()
     {
         return Create(ErrorCodes.General.InternalServerError, "An unexpected error occurred.");
+    }
+
+    private static Error CreateExternalServiceUnavailable()
+    {
+        return Create(ErrorCodes.General.ExternalServiceUnavailable, "Game data provider is currently unavailable. Try again later.");
     }
 }

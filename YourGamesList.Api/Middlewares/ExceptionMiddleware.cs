@@ -40,6 +40,11 @@ public class ExceptionMiddleware
             context.Response.Clear();
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
         }
+        catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+        {
+            // The request was aborted, so no response body is written.
+            _logger.LogInformation("Request {RequestPath} was aborted.", context.Request.Path.Value);
+        }
         catch (Exception exception)
         {
             // The UserInformationLoggingMiddleware scope is already disposed here, so the user id is logged explicitly.

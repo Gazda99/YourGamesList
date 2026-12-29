@@ -1,4 +1,5 @@
-﻿using System.Threading.Tasks;
+﻿using System.Threading;
+using System.Threading.Tasks;
 using Refit;
 using YourGamesList.Common.Http;
 using YourGamesList.Common.Refit;
@@ -16,6 +17,7 @@ public interface IIgdbApi : IHandlesRefitFailure
         [AliasAs("endpointName")] string endpointName,
         [Authorize(scheme: "Bearer")] string accessToken,
         [Header("Client-ID")] string clientId,
-        [Body] string query
+        [Body] string query,
+        CancellationToken cancellationToken = default
     );
 }

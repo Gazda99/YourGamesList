@@ -17,6 +17,7 @@ public class GamesListEntry
     [StringLength(500)] public string? Description { get; set; }
     public required long IgdbId { get; set; }
     public byte? Rating { get; set; }
+    public bool IsStarred { get; set; }
 
     public Guid GamesListId { get; set; }
     public virtual GamesList GamesList { get; } = null!;

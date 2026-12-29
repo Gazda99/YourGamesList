@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using YourGamesList.Api.Mapping;
@@ -70,6 +70,7 @@ public class EntityToDtoMapperTests
         Assert.That(dto.Description, Is.EqualTo(entry.Description));
         Assert.That(dto.IgdbId, Is.EqualTo(entry.IgdbId));
         Assert.That(dto.Rating, Is.EqualTo(entry.Rating));
+        Assert.That(dto.IsStarred, Is.True);
         Assert.That(dto.OwnershipInfos.Select(x => x.Id), Is.EqualTo(new[] { ownership.Id }));
     }
 
@@ -93,6 +94,7 @@ public class EntityToDtoMapperTests
         Assert.That(dto.ModifiedAt, Is.EqualTo(list.ModifiedAt));
         Assert.That(dto.Editable, Is.EqualTo(list.Editable));
         Assert.That(dto.IsPrivate, Is.EqualTo(list.IsPrivate));
+        Assert.That(dto.IsStarred, Is.True);
         Assert.That(dto.GameListEntries.Select(x => x.Id), Is.EqualTo(includeEntries ? new[] { entry.Id } : Array.Empty<Guid>()));
     }
 
@@ -137,6 +139,7 @@ public class EntityToDtoMapperTests
         ModifiedAt = new DateTimeOffset(2026, 2, 1, 0, 0, 0, TimeSpan.Zero),
         Editable = true,
         IsPrivate = false,
+        IsStarred = true,
         Name = "Favourites",
         NormalizedName = "favourites",
         Description = "Best games"
@@ -151,6 +154,7 @@ public class EntityToDtoMapperTests
         Description = "Great",
         IgdbId = 1942,
         Rating = 5,
+        IsStarred = true,
         GamesListId = gamesListId
     };
 

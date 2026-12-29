@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using YourGamesList.Api.Model;
 using YourGamesList.Api.Model.Requests.Lists;
 using YourGamesList.Api.Services.Lists.Model;
@@ -24,7 +24,8 @@ public class AddGameListEntryParamsTests
                 CompletionStatus = CompletionStatusDto.Played,
                 IgdbId = 123,
                 Description = "A favorite",
-                Rating = 9
+                Rating = 9,
+                IsStarred = true
             }
         };
 
@@ -38,6 +39,7 @@ public class AddGameListEntryParamsTests
         Assert.That(result.IgdbId, Is.EqualTo(123));
         Assert.That(result.Description, Is.EqualTo("A favorite"));
         Assert.That(result.Rating, Is.EqualTo(9));
+        Assert.That(result.IsStarred, Is.True);
     }
 
     private static UserInformationToken CreateUserInformation() => new()

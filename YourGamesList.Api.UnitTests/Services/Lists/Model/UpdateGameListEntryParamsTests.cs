@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using YourGamesList.Api.Model;
 using YourGamesList.Api.Model.Requests.Lists;
 using YourGamesList.Api.Services.Lists.Model;
@@ -20,6 +20,7 @@ public class UpdateGameListEntryParamsTests
         var completionStatus = Optional<CompletionStatusDto?>.Some(CompletionStatusDto.Played);
         var description = Optional<string?>.Some("A favorite");
         var rating = Optional<byte?>.Some(9);
+        var isStarred = Optional<bool?>.Some(true);
         var request = new UpdateGameListEntryRequest
         {
             UserInformation = userInformation,
@@ -29,7 +30,8 @@ public class UpdateGameListEntryParamsTests
             {
                 CompletionStatus = completionStatus,
                 Description = description,
-                Rating = rating
+                Rating = rating,
+                IsStarred = isStarred
             }
         };
 
@@ -43,6 +45,7 @@ public class UpdateGameListEntryParamsTests
         Assert.That(result.CompletionStatus, Is.EqualTo(completionStatus));
         Assert.That(result.Description, Is.EqualTo(description));
         Assert.That(result.Rating, Is.EqualTo(rating));
+        Assert.That(result.IsStarred, Is.EqualTo(isStarred));
     }
 
     private static UserInformationToken CreateUserInformation() => new()

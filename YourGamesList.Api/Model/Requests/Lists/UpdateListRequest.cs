@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
@@ -82,6 +82,12 @@ public class UpdateListRequestValidator : AbstractValidator<UpdateListRequest>
                     .When(x => x.IsPrivate.HasValue)
                     .WithErrorCode(ErrorCodes.Lists.InvalidListPrivacy)
                     .WithMessage("IsPrivate must be a boolean.");
+
+                body.RuleFor(x => x.IsStarred)
+                    .Must(isStarred => isStarred.Value.HasValue)
+                    .When(x => x.IsStarred.HasValue)
+                    .WithErrorCode(ErrorCodes.Lists.InvalidListStarred)
+                    .WithMessage("IsStarred must be a boolean.");
             });
 
         RuleFor(x => x.UserInformation)

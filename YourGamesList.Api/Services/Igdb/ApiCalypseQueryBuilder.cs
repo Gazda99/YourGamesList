@@ -13,6 +13,7 @@ public class ApiCalypseQueryBuilder
     private const string OffsetParamName = "offset";
     private const string SortParamName = "sort";
     private const string QueryParamName = "query";
+    private const string SearchParamName = "search";
 
     private readonly Dictionary<string, string> _parameters = new Dictionary<string, string>();
 
@@ -68,6 +69,26 @@ public class ApiCalypseQueryBuilder
     public ApiCalypseQueryBuilder WithWhere(string where)
     {
         return WithString(WhereParamName, where);
+    }
+
+    /// <summary>
+    /// Adds "search" parameter to ApiCalypse query. The term is quoted and sanitized, so it is safe to pass user input.
+    /// </summary>
+    ///<param name="term">Search term e.g. 'witcher'</param>
+    public ApiCalypseQueryBuilder WithSearch(string term)
+    {
+        return WithString(SearchParamName, $"\"{SanitizeStringLiteral(term)}\"");
+    }
+
+    /// <summary>
+    /// Makes a value safe to place inside an ApiCalypse double-quoted string literal.
+    /// Double quotes and backslashes are removed (not escaped) so user input can never terminate the literal and inject query clauses.
+    /// </summary>
+    public static string SanitizeStringLiteral(string value)
+    {
+        return value
+            .Replace("\\", string.Empty)
+            .Replace("\"", string.Empty);
     }
 
     /// <summary>

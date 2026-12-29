@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using YourGamesList.Api.Model;
 using YourGamesList.Api.Model.Requests.Lists;
 
@@ -12,6 +12,7 @@ public class UpdateListParams
     public bool HasDescription { get; set; }
     public string? Description { get; set; }
     public bool? IsPrivate { get; set; }
+    public bool? IsStarred { get; set; }
 }
 
 public static class UpdateListParamsMappingExtensions
@@ -26,7 +27,8 @@ public static class UpdateListParamsMappingExtensions
             Name = body.Name.HasValue ? body.Name.Value?.Trim() : null,
             HasDescription = body.Description.HasValue,
             Description = body.Description.HasValue ? body.Description.Value : null,
-            IsPrivate = body.IsPrivate.HasValue ? body.IsPrivate.Value : null
+            IsPrivate = body.IsPrivate.HasValue ? body.IsPrivate.Value : null,
+            IsStarred = body.IsStarred.HasValue ? body.IsStarred.Value : null
         };
     }
 }
