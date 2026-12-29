@@ -11,5 +11,7 @@ public enum ListsError
     GameListEntryAlreadyExists,
     GameListEntryNotFound,
     OwnershipInfoNotFound,
-    InvalidOwnershipInfoEmulation
+    InvalidOwnershipInfoEmulation,
+    GameNotFound,
+    ExternalServiceUnavailable
 }

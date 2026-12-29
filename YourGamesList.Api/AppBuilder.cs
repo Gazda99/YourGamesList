@@ -12,6 +12,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Refit;
 using Serilog;
+using YourGamesList.Api.Model.Requests.Games;
 using YourGamesList.Api.Model.Requests.Lists;
 using YourGamesList.Api.Model.Requests.Users;
 using YourGamesList.Api.ModelBinders;
@@ -19,6 +20,8 @@ using YourGamesList.Api.Services;
 using YourGamesList.Api.Services.Auth;
 using YourGamesList.Api.Services.Auth.Options;
 using YourGamesList.Api.Services.ControllerModelValidators;
+using YourGamesList.Api.Services.Games;
+using YourGamesList.Api.Services.Games.Options;
 using YourGamesList.Api.Services.Igdb;
 using YourGamesList.Api.Services.Igdb.Options;
 using YourGamesList.Api.Services.Lists;
@@ -101,6 +104,7 @@ public static class AppBuilder
 
         builder.Services.AddTwitchAuthService();
         builder.Services.AddIgdbService();
+        builder.Services.AddYourGamesListGamesServices();
 
         var app = builder.Build();
         return app;
@@ -159,6 +163,22 @@ public static class AppBuilder
 
         services.AddScoped<IIgdbService, IgdbService>();
         services.AddScoped<IIgdbGamesService, IgdbGamesService>();
+
+        return services;
+    }
+
+    private static IServiceCollection AddYourGamesListGamesServices(this IServiceCollection services)
+    {
+        services.AddOptionsWithFluentValidation<GamesServiceOptions, GamesServiceOptionsValidator>(GamesServiceOptions.SectionName);
+
+        // The cache provider is picked here; GamesService only depends on the ICacheProvider abstraction.
+        services.AddScoped<IGamesService>(x =>
+            new GamesService(
+                x.GetRequiredService<ILogger<GamesService>>(),
+                x.GetRequiredService<IIgdbGamesService>(),
+                x.GetRequiredKeyedService<ICacheProvider>(CacheProviders.InMemory),
+                x.GetRequiredService<IOptions<GamesServiceOptions>>()
+            ));
 
         return services;
     }
@@ -233,6 +253,12 @@ public static class AppBuilder
             .AddScoped<IValidator<AddOwnershipInfoRequest>, AddOwnershipInfoRequestValidator>()
             .AddScoped<IValidator<UpdateOwnershipInfoRequest>, UpdateOwnershipInfoRequestValidator>()
             .AddScoped<IValidator<RemoveOwnershipInfoRequest>, RemoveOwnershipInfoRequestValidator>()
+            ;
+
+        //Games controller validators
+        services
+            .AddScoped<IValidator<SearchGamesRequest>, SearchGamesRequestValidator>()
+            .AddScoped<IValidator<GetGameRequest>, GetGameRequestValidator>()
             ;
 
         return services;

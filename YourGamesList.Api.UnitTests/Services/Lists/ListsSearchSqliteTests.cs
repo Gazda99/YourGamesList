@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using YourGamesList.Api.Model;
+using YourGamesList.Api.Services.Games;
 using YourGamesList.Api.Services.Lists;
 using YourGamesList.Api.Services.Lists.Model;
 using YourGamesList.Database;
@@ -38,7 +39,8 @@ public class ListsSearchSqliteTests
         var service = new ListsManagerService(
             Substitute.For<ILogger<ListsManagerService>>(),
             dbContext,
-            new FakeTimeProvider());
+            new FakeTimeProvider(),
+            Substitute.For<IGamesService>());
 
         //ACT
         var byListName = await service.Search(new SearchListsParams
