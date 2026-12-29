@@ -140,12 +140,13 @@ public class UserAuthControllerTests
         _logger.ReceivedLog(LogLevel.Information, $"Requested to login user {request.Body.Username}");
     }
 
-    [Test]
-    public async Task Login_NoUserFound_ReturnsNotFound()
+    [TestCase(UserAuthError.NoUserFound)]
+    [TestCase(UserAuthError.UnauthorizedUser)]
+    public async Task Login_InvalidCredentials_ReturnsUnauthorized(UserAuthError userAuthError)
     {
         //ARRANGE
         var request = _fixture.Create<UserLoginRequest>();
-        var serviceResult = CombinedResult<string, UserAuthError>.Failure(UserAuthError.NoUserFound);
+        var serviceResult = CombinedResult<string, UserAuthError>.Failure(userAuthError);
 
         _userManagerService.Login(Arg.Any<UserLoginParams>()).Returns(serviceResult);
 
@@ -155,9 +156,10 @@ public class UserAuthControllerTests
         var res = await controller.Login(request);
 
         //ASSERT
-        var statusCodeResult = res as IStatusCodeActionResult;
-        Assert.That(statusCodeResult, Is.Not.Null);
-        Assert.That(statusCodeResult.StatusCode, Is.EqualTo(StatusCodes.Status404NotFound));
+        var objectResult = res as ObjectResult;
+        Assert.That(objectResult, Is.Not.Null);
+        Assert.That(objectResult.StatusCode, Is.EqualTo(StatusCodes.Status401Unauthorized));
+        Assert.That(objectResult.Value, Is.EqualTo(string.Empty));
     }
 
     [TestCase(UserAuthError.UserNotActiveEmailActivation)]
@@ -186,26 +188,6 @@ public class UserAuthControllerTests
         var errors = errorResponse.Errors.ToArray();
         Assert.That(errors, Has.Length.EqualTo(1));
         Assert.That(errors[0], Is.SameAs(error));
-    }
-
-    [Test]
-    public async Task Login_UnauthorizedUser_ReturnsUnauthorized()
-    {
-        //ARRANGE
-        var request = _fixture.Create<UserLoginRequest>();
-        var serviceResult = CombinedResult<string, UserAuthError>.Failure(UserAuthError.UnauthorizedUser);
-
-        _userManagerService.Login(Arg.Any<UserLoginParams>()).Returns(serviceResult);
-
-        var controller = CreateController();
-
-        //ACT
-        var res = await controller.Login(request);
-
-        //ASSERT
-        var statusCodeResult = res as IStatusCodeActionResult;
-        Assert.That(statusCodeResult, Is.Not.Null);
-        Assert.That(statusCodeResult.StatusCode, Is.EqualTo(StatusCodes.Status401Unauthorized));
     }
 
     [Test]

@@ -73,7 +73,6 @@ public class UserAuthController : YourGamesListBaseController
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(void), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(void), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Login(UserLoginRequest userLoginRequest)
     {
         _logger.LogInformation("Requested to login user {Username}", userLoginRequest.Body.Username);
@@ -84,9 +83,9 @@ public class UserAuthController : YourGamesListBaseController
 
         if (result.IsFailure)
         {
-            if (result.Error is UserAuthError.NoUserFound)
+            if (result.Error is UserAuthError.NoUserFound or UserAuthError.UnauthorizedUser)
             {
-                return Result(StatusCodes.Status404NotFound);
+                return Result(StatusCodes.Status401Unauthorized);
             }
             else if (result.Error is UserAuthError.UserNotActiveEmailActivation or UserAuthError.UserNotActive)
             {
@@ -94,10 +93,6 @@ public class UserAuthController : YourGamesListBaseController
                 {
                     Errors = [_domainErrorMapper.Map(result.Error)]
                 });
-            }
-            else if (result.Error is UserAuthError.UnauthorizedUser)
-            {
-                return Result(StatusCodes.Status401Unauthorized);
             }
             else
             {
