@@ -42,8 +42,8 @@ public class ExceptionMiddleware
         }
         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
         {
-            // The client disconnected (request cancellation token is passed down e.g. to IGDB calls). Nobody is listening, so no body is written.
-            _logger.LogInformation("Request {RequestPath} was cancelled by the client.", context.Request.Path.Value);
+            // The request was aborted, so no response body is written.
+            _logger.LogInformation("Request {RequestPath} was aborted.", context.Request.Path.Value);
         }
         catch (Exception exception)
         {

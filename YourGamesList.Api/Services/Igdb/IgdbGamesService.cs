@@ -85,6 +85,7 @@ public class IgdbGamesService : IIgdbGamesService
         var games = new List<IgdbGame>(distinctIds.Length);
 
         // Sequential on purpose: IGDB allows only ~4 requests per second.
+        // TODO: allow 4 requests per second and up to 8 connections? 
         foreach (var chunk in distinctIds.Chunk(MaxIdsPerRequest))
         {
             var ids = string.Join(",", chunk);

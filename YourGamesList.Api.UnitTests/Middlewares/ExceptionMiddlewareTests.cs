@@ -141,7 +141,7 @@ public class ExceptionMiddlewareTests
         //ASSERT
         Assert.That(context.Response.Body.Length, Is.EqualTo(0));
         Assert.That(context.Response.StatusCode, Is.Not.EqualTo((int) HttpStatusCode.InternalServerError));
-        _logger.ReceivedLog(LogLevel.Information, $"Request {context.Request.Path.Value} was cancelled by the client.");
+        _logger.ReceivedLog(LogLevel.Information, $"Request {context.Request.Path.Value} was aborted.");
         _logger.DidNotReceive().Log(LogLevel.Error, Arg.Any<EventId>(), Arg.Any<object>(), Arg.Any<Exception?>(),
             Arg.Any<Func<object, Exception?, string>>());
     }
