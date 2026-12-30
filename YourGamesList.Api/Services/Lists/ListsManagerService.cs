@@ -199,7 +199,7 @@ public class ListsManagerService : IListsManagerService
         }
 
         var nameChanged = updateListParams.Name != null && updateListParams.Name != gamesList.Name;
-        var descriptionChanged = updateListParams.HasDescription && updateListParams.Description != gamesList.Description;
+        var descriptionChanged = updateListParams.Description.HasValue && updateListParams.Description.Value != gamesList.Description;
         var privacyChanged = updateListParams.IsPrivate.HasValue && updateListParams.IsPrivate.Value != gamesList.IsPrivate;
         var starredChanged = updateListParams.IsStarred.HasValue && updateListParams.IsStarred.Value != gamesList.IsStarred;
         var protectedFieldChanged = nameChanged || descriptionChanged || privacyChanged;
@@ -237,7 +237,7 @@ public class ListsManagerService : IListsManagerService
 
         if (descriptionChanged)
         {
-            gamesList.Description = updateListParams.Description;
+            gamesList.Description = updateListParams.Description.Value;
         }
 
         if (privacyChanged)

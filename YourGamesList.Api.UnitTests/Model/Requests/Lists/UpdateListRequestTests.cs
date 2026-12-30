@@ -242,9 +242,9 @@ public class UpdateListRequestTests
         var nullDescription = nullDescriptionRequest.ToParams();
 
         //ASSERT
-        Assert.That(omittedDescription.HasDescription, Is.False);
-        Assert.That(nullDescription.HasDescription, Is.True);
-        Assert.That(nullDescription.Description, Is.Null);
+        Assert.That(omittedDescription.Description.HasValue, Is.False);
+        Assert.That(nullDescription.Description.HasValue, Is.True);
+        Assert.That(nullDescription.Description.Value, Is.Null);
     }
 
     [Test]

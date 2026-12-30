@@ -5,7 +5,7 @@ info:
 
 http:
   method: GET
-  url: "{{ygl_url}}/users/getSelf"
+  url: "{{ygl_url}}/users/self"
   auth: inherit
 
 settings:

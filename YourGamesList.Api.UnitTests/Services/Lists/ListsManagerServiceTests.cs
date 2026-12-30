@@ -245,8 +245,7 @@ public class ListsManagerServiceTests
             UserInformation = CreateUserInformation(user.Id),
             Id = list.Id,
             Name = "Updated",
-            HasDescription = true,
-            Description = null,
+            Description = Optional<string?>.Some(null),
             IsPrivate = false
         });
 
@@ -318,8 +317,7 @@ public class ListsManagerServiceTests
         {
             UserInformation = CreateUserInformation(user.Id),
             Id = list.Id,
-            HasDescription = true,
-            Description = "After"
+            Description = Optional<string?>.Some("After")
         });
 
         Assert.That(result.IsFailure, Is.True);

@@ -227,8 +227,8 @@ public class ListsControllerTests
                 parameters.UserInformation == userInformation &&
                 parameters.Id == listId &&
                 parameters.Name == "Updated" &&
-                parameters.HasDescription &&
-                parameters.Description == null &&
+                parameters.Description.HasValue &&
+                parameters.Description.Value == null &&
                 parameters.IsPrivate == false));
     }
 

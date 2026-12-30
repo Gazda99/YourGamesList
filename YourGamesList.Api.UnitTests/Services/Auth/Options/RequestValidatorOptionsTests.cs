@@ -44,6 +44,7 @@ public class RequestValidatorOptionsTests
                 .With(x => x.MaximumAge, 120)
                 .Create())
             .With(x => x.Games, new GamesValidatorOptions())
+            .With(x => x.Users, new UsersValidatorOptions())
             .Create();
 
         var validator = new UserValuesValidatorOptionsValidator();
@@ -482,6 +483,37 @@ public class RequestValidatorOptionsTests
         Assert.That(res.IsValid, Is.False);
         Assert.That(res.Errors.Select(e => e.ErrorMessage),
             Has.Member("Minimum search term length must be less or equal than maximum search term length."));
+    }
+
+    #endregion
+
+    #region Users
+
+    [Test]
+    public void Validate_DefaultUsersOptions_IsValid()
+    {
+        //ACT
+        var res = new UsersValidatorOptionsValidator().TestValidate(new UsersValidatorOptions());
+
+        //ASSERT
+        Assert.That(res.IsValid, Is.True);
+    }
+
+    [Test]
+    [TestCase(0)]
+    [TestCase(-1)]
+    [TestCase(513)]
+    public void Validate_InvalidMaximumUserDescriptionLength_ReturnsFalse(int maximumUserDescriptionLength)
+    {
+        //ARRANGE
+        var options = new UsersValidatorOptions { MaximumUserDescriptionLength = maximumUserDescriptionLength };
+
+        //ACT
+        var res = new UsersValidatorOptionsValidator().TestValidate(options);
+
+        //ASSERT
+        Assert.That(res.IsValid, Is.False);
+        res.ShouldHaveValidationErrorFor(x => x.MaximumUserDescriptionLength);
     }
 
     #endregion

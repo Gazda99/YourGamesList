@@ -1,6 +1,7 @@
 ﻿using System;
 using YourGamesList.Api.Model;
 using YourGamesList.Api.Model.Requests.Lists;
+using YourGamesList.Contracts;
 
 namespace YourGamesList.Api.Services.Lists.Model;
 
@@ -9,8 +10,7 @@ public class UpdateListParams
     public required UserInformationToken UserInformation { get; set; }
     public required Guid Id { get; set; }
     public string? Name { get; set; }
-    public bool HasDescription { get; set; }
-    public string? Description { get; set; }
+    public Optional<string?> Description { get; set; }
     public bool? IsPrivate { get; set; }
     public bool? IsStarred { get; set; }
 }
@@ -25,8 +25,7 @@ public static class UpdateListParamsMappingExtensions
             UserInformation = request.UserInformation,
             Id = request.ListId,
             Name = body.Name.HasValue ? body.Name.Value?.Trim() : null,
-            HasDescription = body.Description.HasValue,
-            Description = body.Description.HasValue ? body.Description.Value : null,
+            Description = body.Description,
             IsPrivate = body.IsPrivate.HasValue ? body.IsPrivate.Value : null,
             IsStarred = body.IsStarred.HasValue ? body.IsStarred.Value : null
         };

@@ -12,6 +12,7 @@ public class RequestValidatorOptions
     public PasswordValidatorOptions Password { get; set; } = new();
     public DateOfBirthValidatorOptions DateOfBirth { get; set; } = new();
     public GamesValidatorOptions Games { get; set; } = new();
+    public UsersValidatorOptions Users { get; set; } = new();
 }
 
 public class EmailValidatorOptions
@@ -57,6 +58,14 @@ public class GamesValidatorOptions
     public int MaximumSearchLimit { get; init; } = 50;
 }
 
+/// <summary>
+/// Defaults are set in code so existing configurations without a "Users" section keep working.
+/// </summary>
+public class UsersValidatorOptions
+{
+    public int MaximumUserDescriptionLength { get; init; } = 500;
+}
+
 public class UserValuesValidatorOptionsValidator : AbstractValidator<RequestValidatorOptions>
 {
     public UserValuesValidatorOptionsValidator()
@@ -67,6 +76,7 @@ public class UserValuesValidatorOptionsValidator : AbstractValidator<RequestVali
         RuleFor(x => x.Password).SetValidator(new PasswordValidatorOptionsValidator());
         RuleFor(x => x.DateOfBirth).SetValidator(new DateOfBirthValidatorOptionsValidator());
         RuleFor(x => x.Games).SetValidator(new GamesValidatorOptionsValidator());
+        RuleFor(x => x.Users).SetValidator(new UsersValidatorOptionsValidator());
     }
 }
 
@@ -181,5 +191,16 @@ public class GamesValidatorOptionsValidator : AbstractValidator<GamesValidatorOp
         RuleFor(x => new { x.MinimumSearchTermLength, x.MaximumSearchTermLength })
             .Must(x => x.MinimumSearchTermLength <= x.MaximumSearchTermLength)
             .WithMessage("Minimum search term length must be less or equal than maximum search term length.");
+    }
+}
+
+public class UsersValidatorOptionsValidator : AbstractValidator<UsersValidatorOptions>
+{
+    public UsersValidatorOptionsValidator()
+    {
+        // 512 is the User.Description column limit.
+        RuleFor(x => x.MaximumUserDescriptionLength)
+            .GreaterThan(0)
+            .LessThanOrEqualTo(512);
     }
 }
