@@ -29,7 +29,7 @@ public class UpdateSelfUserRequestValidator : AbstractValidator<UpdateSelfUserRe
                 body.RuleFor(x => x.Description)
                     .Must(description =>
                         description.Value == null ||
-                        description.Value.Length <= maximumDescriptionLength)
+                        NormalizeDescription(description.Value).Length <= maximumDescriptionLength)
                     .When(x => x.Description.HasValue)
                     .WithErrorCode(ErrorCodes.Users.InvalidUserDescription)
                     .WithMessage($"Description must be no longer than {maximumDescriptionLength} characters, or null.");
@@ -37,5 +37,12 @@ public class UpdateSelfUserRequestValidator : AbstractValidator<UpdateSelfUserRe
 
         RuleFor(x => x.UserInformation)
             .NotEmpty();
+
+        return;
+
+        static string NormalizeDescription(string description)
+        {
+            return description.Trim();
+        }
     }
 }

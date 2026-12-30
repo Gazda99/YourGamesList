@@ -17,7 +17,7 @@ public static class UpdateSelfUserParamsMappingExtensions
         return new UpdateSelfUserParams
         {
             UserInformation = request.UserInformation,
-            Description = request.Body.Description
+            Description = request.Body.Description.HasValue ? Optional<string?>.Some(request.Body.Description.Value?.Trim()) : default
         };
     }
 }

@@ -55,6 +55,23 @@ public class UpdateSelfUserParamsTests
         Assert.That(result.Description.HasValue, Is.False);
     }
 
+    [TestCase("   ", "")]
+    [TestCase("", "")]
+    [TestCase("  About me  ", "About me")]
+    public void ToParams_TrimsProvidedDescription(string description, string expected)
+    {
+        var request = new UpdateSelfUserRequest
+        {
+            UserInformation = CreateUserInformation(),
+            Body = new UpdateSelfUserRequestBody { Description = Optional<string?>.Some(description) }
+        };
+
+        var result = request.ToParams();
+
+        Assert.That(result.Description.HasValue, Is.True);
+        Assert.That(result.Description.Value, Is.EqualTo(expected));
+    }
+
     private static UserInformationToken CreateUserInformation() => new()
     {
         RawToken = "token",

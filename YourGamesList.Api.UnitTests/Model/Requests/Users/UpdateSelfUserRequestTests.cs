@@ -76,6 +76,22 @@ public class UpdateSelfUserRequestTests
     }
 
     [Test]
+    public void Validate_DescriptionWithinConfiguredLimitAfterTrimming_IsValid()
+    {
+        //ARRANGE
+        var request = CreateRequest(new UpdateSelfUserRequestBody
+        {
+            Description = Optional<string?>.Some($"  {new string('a', MaximumDescriptionLength)}  ")
+        });
+
+        //ACT
+        var result = CreateValidator().TestValidate(request);
+
+        //ASSERT
+        Assert.That(result.IsValid, Is.True);
+    }
+
+    [Test]
     public void Validate_DescriptionExceedsConfiguredLimit_IsInvalid()
     {
         //ARRANGE

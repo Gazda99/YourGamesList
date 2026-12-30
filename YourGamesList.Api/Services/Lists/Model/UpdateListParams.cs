@@ -25,7 +25,7 @@ public static class UpdateListParamsMappingExtensions
             UserInformation = request.UserInformation,
             Id = request.ListId,
             Name = body.Name.HasValue ? body.Name.Value?.Trim() : null,
-            Description = body.Description,
+            Description = body.Description.HasValue ? Optional<string?>.Some(body.Description.Value?.Trim()) : default,
             IsPrivate = body.IsPrivate.HasValue ? body.IsPrivate.Value : null,
             IsStarred = body.IsStarred.HasValue ? body.IsStarred.Value : null
         };

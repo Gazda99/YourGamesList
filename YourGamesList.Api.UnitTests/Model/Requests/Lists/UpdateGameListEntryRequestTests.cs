@@ -104,6 +104,28 @@ public class UpdateGameListEntryRequestTests
     }
 
     [Test]
+    public void Validate_DescriptionWithinConfiguredLimitAfterTrimming_IsValid()
+    {
+        //ARRANGE
+        var request = new UpdateGameListEntryRequest
+        {
+            UserInformation = CreateUserInformation(),
+            ListId = Guid.NewGuid(),
+            EntryId = Guid.NewGuid(),
+            Body = new UpdateGameListEntryRequestBody
+            {
+                Description = Optional<string?>.Some($"  {new string('a', 10)}  ")
+            }
+        };
+
+        //ACT
+        var result = CreateValidator().TestValidate(request);
+
+        //ASSERT
+        Assert.That(result.IsValid, Is.True);
+    }
+
+    [Test]
     public void Validate_NullCompletionStatus_IsInvalid()
     {
         //ARRANGE

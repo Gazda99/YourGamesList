@@ -26,7 +26,7 @@ public static class AddGameListEntryParamsMappingExtensions
             GamesListId = request.ListId,
             CompletionStatus = request.Body.CompletionStatus,
             IgdbId = request.Body.IgdbId,
-            Description = request.Body.Description,
+            Description = request.Body.Description?.Trim(),
             Rating = request.Body.Rating,
             IsStarred = request.Body.IsStarred
         };

@@ -42,7 +42,7 @@ public class AddGameListEntryRequestValidator : AbstractValidator<AddGameListEnt
                     .WithErrorCode(ErrorCodes.Lists.InvalidGameListEntryIgdbId)
                     .WithMessage("IGDB ID must be greater than zero.");
                 body.RuleFor(x => x.Description)
-                    .MaximumLength(maximumDescriptionLength)
+                    .Must(description => description == null || NormalizeDescription(description).Length <= maximumDescriptionLength)
                     .WithErrorCode(ErrorCodes.Lists.InvalidGameListEntryDescription)
                     .WithMessage($"Description must be no longer than {maximumDescriptionLength} characters.");
                 body.RuleFor(x => x.Rating)
@@ -54,5 +54,12 @@ public class AddGameListEntryRequestValidator : AbstractValidator<AddGameListEnt
 
         RuleFor(x => x.UserInformation)
             .NotEmpty();
+
+        return;
+
+        static string NormalizeDescription(string description)
+        {
+            return description.Trim();
+        }
     }
 }

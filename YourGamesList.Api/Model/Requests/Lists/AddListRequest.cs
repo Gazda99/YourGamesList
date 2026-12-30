@@ -54,7 +54,7 @@ public class CreateListRequestValidator : AbstractValidator<AddListRequest>
 
                 // Same rule as PATCH /lists/{id} (UpdateListRequestValidator).
                 body.RuleFor(x => x.Description)
-                    .MaximumLength(500)
+                    .Must(description => NormalizeDescription(description!).Length <= 500)
                     .When(x => x.Description != null)
                     .WithErrorCode(ErrorCodes.Lists.InvalidListDescription)
                     .WithMessage("Description must be a string no longer than 500 characters, or null.");
@@ -68,6 +68,11 @@ public class CreateListRequestValidator : AbstractValidator<AddListRequest>
         static string NormalizeListName(string listName)
         {
             return listName.Trim();
+        }
+
+        static string NormalizeDescription(string description)
+        {
+            return description.Trim();
         }
 
     }
