@@ -137,7 +137,7 @@ public class UserAuthControllerTests
         var responseBody = objectResult.Value as AuthLoginResponse;
         Assert.That(responseBody, Is.Not.Null);
         Assert.That(responseBody.Token, Is.EqualTo(token.Token));
-        Assert.That(responseBody.ExpiresAt, Is.EqualTo(token.ExpiresAt));
+        Assert.That(responseBody.ExpiresAt, Is.EqualTo(token.ExpiresAt.ToUnixTimeSeconds()));
         _logger.ReceivedLog(LogLevel.Information, $"Requested to login user {request.Body.Username}");
     }
 
@@ -351,7 +351,7 @@ public class UserAuthControllerTests
         var response = objectResult.Value as AuthLoginResponse;
         Assert.That(response, Is.Not.Null);
         Assert.That(response.Token, Is.EqualTo(newToken.Token));
-        Assert.That(response.ExpiresAt, Is.EqualTo(newToken.ExpiresAt));
+        Assert.That(response.ExpiresAt, Is.EqualTo(newToken.ExpiresAt.ToUnixTimeSeconds()));
         await _userManagerService.Received(1).ChangePassword(Arg.Is<ChangePasswordParams>(p =>
             p.UserInformation == request.UserInformation &&
             p.CurrentPassword == request.Body.CurrentPassword &&

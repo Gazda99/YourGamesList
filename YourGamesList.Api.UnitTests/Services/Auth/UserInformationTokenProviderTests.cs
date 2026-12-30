@@ -56,8 +56,9 @@ public class UserInformationTokenProviderTests
         Assert.That(token.Issuer, Is.EqualTo(options.Issuer));
         Assert.That(token.Audiences, Does.Contain(options.Audience));
         Assert.That(token.Alg, Is.EqualTo(SecurityAlgorithms.HmacSha256));
+        Assert.That(((DateTimeOffset) token.IssuedAt).ToUnixTimeSeconds(), Is.EqualTo(validFrom));
         Assert.That(((DateTimeOffset) token.ValidFrom).ToUnixTimeSeconds(), Is.EqualTo(validFrom));
         Assert.That(((DateTimeOffset) token.ValidTo).ToUnixTimeSeconds(), Is.EqualTo(validTo));
-        Assert.That(issuedToken.ExpiresAt, Is.EqualTo(new DateTimeOffset(token.ValidTo)));
+        Assert.That(issuedToken.ExpiresAt.ToUnixTimeSeconds(), Is.EqualTo(validTo));
     }
 }

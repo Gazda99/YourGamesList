@@ -188,7 +188,7 @@ public class UserAuthController : YourGamesListBaseController
         return Result(StatusCodes.Status200OK, new AuthLoginResponse
         {
             Token = issuedToken.Token,
-            ExpiresAt = issuedToken.ExpiresAt
+            ExpiresAt = issuedToken.ExpiresAt.ToUnixTimeSeconds()
         });
     }
 

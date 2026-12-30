@@ -35,8 +35,7 @@ public class UserInformationTokenProvider : ITokenProvider
 
         var credentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256);
 
-        // JWT timestamps use whole Unix seconds.
-        var now = DateTimeOffset.FromUnixTimeSeconds(_timeProvider.GetUtcNow().ToUnixTimeSeconds());
+        var now = _timeProvider.GetUtcNow();
         var expiresAt = now.AddMinutes(_options.Value.ExpirationInMinutes);
         var tokenDescriptor = new SecurityTokenDescriptor()
         {
@@ -48,6 +47,7 @@ public class UserInformationTokenProvider : ITokenProvider
                     new Claim(JwtRegisteredClaimNames.Aud, _options.Value.Audience),
                 ]
             ),
+            IssuedAt = now.UtcDateTime,
             NotBefore = now.UtcDateTime,
             Expires = expiresAt.UtcDateTime,
             SigningCredentials = credentials,
