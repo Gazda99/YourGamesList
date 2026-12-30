@@ -213,6 +213,23 @@ public class AddListRequestTests
     }
 
     [Test]
+    public void Validate_DescriptionWithinLimitAfterTrimming_IsValid()
+    {
+        //ARRANGE
+        var request = new AddListRequest
+        {
+            UserInformation = CreateRequest("My games").UserInformation,
+            Body = new CreateListRequestBody("My games", Description: $"  {new string('a', 500)}  ")
+        };
+
+        //ACT
+        var result = CreateValidator().TestValidate(request);
+
+        //ASSERT
+        Assert.That(result.IsValid, Is.True);
+    }
+
+    [Test]
     public void Validate_DescriptionTooLong_ReturnsInvalidListDescription()
     {
         //ARRANGE

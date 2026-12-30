@@ -38,6 +38,7 @@ public static class ErrorCodes
     public static class Users
     {
         public const string UserNotFound = "UserNotFound";
+        public const string InvalidUserDescription = "InvalidUserDescription";
     }
 
     public static class Lists

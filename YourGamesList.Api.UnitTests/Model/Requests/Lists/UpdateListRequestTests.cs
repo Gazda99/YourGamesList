@@ -242,9 +242,44 @@ public class UpdateListRequestTests
         var nullDescription = nullDescriptionRequest.ToParams();
 
         //ASSERT
-        Assert.That(omittedDescription.HasDescription, Is.False);
-        Assert.That(nullDescription.HasDescription, Is.True);
-        Assert.That(nullDescription.Description, Is.Null);
+        Assert.That(omittedDescription.Description.HasValue, Is.False);
+        Assert.That(nullDescription.Description.HasValue, Is.True);
+        Assert.That(nullDescription.Description.Value, Is.Null);
+    }
+
+    [TestCase("   ", "")]
+    [TestCase("", "")]
+    [TestCase("  Games to play next  ", "Games to play next")]
+    public void ToParams_TrimsProvidedDescription(string description, string expected)
+    {
+        //ARRANGE
+        var request = CreateRequest(new UpdateListRequestBody
+        {
+            Description = Optional<string?>.Some(description)
+        });
+
+        //ACT
+        var result = request.ToParams();
+
+        //ASSERT
+        Assert.That(result.Description.HasValue, Is.True);
+        Assert.That(result.Description.Value, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void Validate_DescriptionWithinLimitAfterTrimming_ReturnsValid()
+    {
+        //ARRANGE
+        var request = CreateRequest(new UpdateListRequestBody
+        {
+            Description = Optional<string?>.Some($"  {new string('a', 500)}  ")
+        });
+
+        //ACT
+        var result = CreateValidator().TestValidate(request);
+
+        //ASSERT
+        Assert.That(result.IsValid, Is.True);
     }
 
     [Test]

@@ -59,6 +59,19 @@ public class AddGameListEntryRequestTests
     }
 
     [Test]
+    public void Validate_DescriptionWithinConfiguredLimitAfterTrimming_IsValid()
+    {
+        //ARRANGE
+        var request = CreateRequest(description: $"  {new string('a', 10)}  ");
+
+        //ACT
+        var result = CreateValidator().TestValidate(request);
+
+        //ASSERT
+        Assert.That(result.IsValid, Is.True);
+    }
+
+    [Test]
     public void Validate_DescriptionExceedsConfiguredLimit_IsInvalid()
     {
         //ARRANGE

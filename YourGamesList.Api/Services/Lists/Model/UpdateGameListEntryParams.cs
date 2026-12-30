@@ -27,7 +27,7 @@ public static class UpdateGameListEntryParamsMappingExtensions
             GamesListId = request.ListId,
             Id = request.EntryId,
             CompletionStatus = request.Body.CompletionStatus,
-            Description = request.Body.Description,
+            Description = request.Body.Description.HasValue ? Optional<string?>.Some(request.Body.Description.Value?.Trim()) : default,
             Rating = request.Body.Rating,
             IsStarred = request.Body.IsStarred
         };

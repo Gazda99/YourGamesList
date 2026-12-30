@@ -17,20 +17,28 @@ public interface IUsersService
     /// Gets the current user's profile.
     /// </summary>
     public Task<CombinedResult<UserDto, UsersError>> GetSelfUser(UserGetSelfParams userGetSelfParams);
+
+    /// <summary>
+    /// Updates the current user's profile. Fields that are not provided are left unchanged.
+    /// </summary>
+    public Task<ErrorResult<UsersError>> UpdateSelfUser(UpdateSelfUserParams updateSelfUserParams);
 }
 
 public class UsersService : IUsersService
 {
     private readonly ILogger<UsersService> _logger;
     private readonly YourGamesListDbContext _yglDbContext;
+    private readonly TimeProvider _timeProvider;
 
     public UsersService(
         ILogger<UsersService> logger,
-        YourGamesListDbContext yglDbContext
+        YourGamesListDbContext yglDbContext,
+        TimeProvider timeProvider
     )
     {
         _logger = logger;
         _yglDbContext = yglDbContext;
+        _timeProvider = timeProvider;
     }
 
     public async Task<CombinedResult<UserDto, UsersError>> GetSelfUser(UserGetSelfParams userGetSelfParams)
@@ -46,6 +54,31 @@ public class UsersService : IUsersService
 
         var user = getUserRes.Value;
         return CombinedResult<UserDto, UsersError>.Success(user.ToDto());
+    }
+
+    public async Task<ErrorResult<UsersError>> UpdateSelfUser(UpdateSelfUserParams updateSelfUserParams)
+    {
+        var userId = updateSelfUserParams.UserInformation.UserId;
+        var user = await _yglDbContext.Users.FirstOrDefaultAsync(x => x.Id == userId);
+
+        if (user == null)
+        {
+            _logger.LogInformation("Cannot find user.");
+            return ErrorResult<UsersError>.Failure(UsersError.UserNotFound);
+        }
+
+        var descriptionChanged = updateSelfUserParams.Description.HasValue && updateSelfUserParams.Description.Value != user.Description;
+
+        if (!descriptionChanged)
+        {
+            return ErrorResult<UsersError>.Success();
+        }
+
+        user.Description = updateSelfUserParams.Description.Value;
+        user.ModifiedAt = _timeProvider.GetUtcNow();
+        await _yglDbContext.SaveChangesAsync();
+
+        return ErrorResult<UsersError>.Success();
     }
 
     private async Task<CombinedResult<User, UsersError>> FindUser(Guid userId)

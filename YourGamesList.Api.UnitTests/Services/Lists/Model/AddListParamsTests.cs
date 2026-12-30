@@ -52,6 +52,22 @@ public class AddListParamsTests
         Assert.That(result.IsPrivate, Is.False);
     }
 
+    [TestCase("   ", "")]
+    [TestCase("", "")]
+    [TestCase("  Games to play next  ", "Games to play next")]
+    public void ToParams_TrimsDescription(string description, string expected)
+    {
+        var request = new AddListRequest
+        {
+            UserInformation = CreateUserInformation(),
+            Body = new CreateListRequestBody("My games", Description: description)
+        };
+
+        var result = request.ToParams();
+
+        Assert.That(result.Description, Is.EqualTo(expected));
+    }
+
     [Test]
     public void Deserialize_OnlyName_DefaultsToPrivateUnstarredWithoutDescription()
     {

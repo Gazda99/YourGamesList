@@ -46,7 +46,7 @@ public class UpdateGameListEntryRequestValidator : AbstractValidator<UpdateGameL
                 body.RuleFor(x => x.Description)
                     .Must(description =>
                         description.Value == null ||
-                        description.Value.Length <= maximumDescriptionLength)
+                        NormalizeDescription(description.Value).Length <= maximumDescriptionLength)
                     .When(x => x.Description.HasValue)
                     .WithErrorCode(ErrorCodes.Lists.InvalidGameListEntryDescription)
                     .WithMessage($"Description must be no longer than {maximumDescriptionLength} characters, or null.");
@@ -68,5 +68,12 @@ public class UpdateGameListEntryRequestValidator : AbstractValidator<UpdateGameL
 
         RuleFor(x => x.UserInformation)
             .NotEmpty();
+
+        return;
+
+        static string NormalizeDescription(string description)
+        {
+            return description.Trim();
+        }
     }
 }

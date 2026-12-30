@@ -1,0 +1,22 @@
+info:
+  name: Update Self
+  type: http
+  seq: 7
+
+http:
+  method: PATCH
+  url: "{{ygl_url}}/users/self"
+  body:
+    type: json
+    data: |-
+      {
+        "description": "About me"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

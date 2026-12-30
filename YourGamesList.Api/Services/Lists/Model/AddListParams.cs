@@ -21,7 +21,7 @@ public static class AddListParamsMappingExtensions
             UserInformation = request.UserInformation,
             Name = request.Body.Name.Trim(),
             IsStarred = request.Body.IsStarred,
-            Description = request.Body.Description,
+            Description = request.Body.Description?.Trim(),
             IsPrivate = request.Body.IsPrivate
         };
     }

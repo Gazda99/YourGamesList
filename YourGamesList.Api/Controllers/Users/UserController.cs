@@ -32,7 +32,7 @@ public class UserController : YourGamesListBaseController
         _domainErrorMapper = domainErrorMapper;
     }
 
-    [HttpGet("getSelf")]
+    [HttpGet("self")]
     [Authorize]
     [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
@@ -61,5 +61,34 @@ public class UserController : YourGamesListBaseController
         {
             return Result(StatusCodes.Status200OK, result.Value);
         }
+    }
+
+    [HttpPatch("self")]
+    [Authorize]
+    [ProducesResponseType(typeof(void), StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateSelfUser(UpdateSelfUserRequest updateSelfUserRequest)
+    {
+        _logger.LogInformation("Requested to update self user.");
+
+        var updateSelfUserParams = updateSelfUserRequest.ToParams();
+
+        var result = await _usersService.UpdateSelfUser(updateSelfUserParams);
+
+        if (result.IsFailure)
+        {
+            if (result.Error == UsersError.UserNotFound)
+            {
+                return Result(StatusCodes.Status404NotFound, new ErrorResponse
+                {
+                    Errors = [_domainErrorMapper.Map(result.Error)]
+                });
+            }
+
+            return Result(StatusCodes.Status500InternalServerError);
+        }
+
+        return Result(StatusCodes.Status204NoContent);
     }
 }

@@ -72,7 +72,7 @@ public class UpdateListRequestValidator : AbstractValidator<UpdateListRequest>
                     .WithMessage($"List name must be no longer than {maximumListNameLength} characters.");
 
                 body.RuleFor(x => x.Description)
-                    .Must(description => description.Value == null || description.Value.Length <= 500)
+                    .Must(description => description.Value == null || NormalizeDescription(description.Value).Length <= 500)
                     .When(x => x.Description.HasValue)
                     .WithErrorCode(ErrorCodes.Lists.InvalidListDescription)
                     .WithMessage("Description must be a string no longer than 500 characters, or null.");
@@ -92,5 +92,12 @@ public class UpdateListRequestValidator : AbstractValidator<UpdateListRequest>
 
         RuleFor(x => x.UserInformation)
             .NotEmpty();
+
+        return;
+
+        static string NormalizeDescription(string description)
+        {
+            return description.Trim();
+        }
     }
 }

@@ -42,6 +42,31 @@ public class AddGameListEntryParamsTests
         Assert.That(result.IsStarred, Is.True);
     }
 
+    [TestCase("   ", "")]
+    [TestCase("", "")]
+    [TestCase("  A favorite  ", "A favorite")]
+    public void ToParams_TrimsDescription(string description, string expected)
+    {
+        //ARRANGE
+        var request = new AddGameListEntryRequest
+        {
+            UserInformation = CreateUserInformation(),
+            ListId = Guid.NewGuid(),
+            Body = new AddGameListEntryRequestBody
+            {
+                CompletionStatus = CompletionStatusDto.Played,
+                IgdbId = 123,
+                Description = description
+            }
+        };
+
+        //ACT
+        var result = request.ToParams();
+
+        //ASSERT
+        Assert.That(result.Description, Is.EqualTo(expected));
+    }
+
     private static UserInformationToken CreateUserInformation() => new()
     {
         RawToken = "token",

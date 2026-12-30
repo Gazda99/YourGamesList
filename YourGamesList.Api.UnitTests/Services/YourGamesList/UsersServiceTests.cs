@@ -3,10 +3,12 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using YourGamesList.Api.Model;
 using YourGamesList.Api.Services.YourGamesList;
 using YourGamesList.Api.Services.YourGamesList.Model;
+using YourGamesList.Contracts;
 using YourGamesList.Database;
 using YourGamesList.Database.Entity;
 using YourGamesList.TestsUtils;
@@ -17,11 +19,13 @@ public class UsersServiceTests
 {
     private ILogger<UsersService> _logger = null!;
     private YourGamesListDbContext _dbContext = null!;
+    private FakeTimeProvider _timeProvider = null!;
 
     [SetUp]
     public void Setup()
     {
         _logger = Substitute.For<ILogger<UsersService>>();
+        _timeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 12, 30, 12, 0, 0, TimeSpan.Zero));
 
         var options = new DbContextOptionsBuilder<YourGamesListDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
@@ -116,9 +120,118 @@ public class UsersServiceTests
         _logger.ReceivedLog(LogLevel.Information, "Cannot find user.");
     }
 
+    [Test]
+    public async Task UpdateSelfUser_DescriptionProvided_UpdatesDescriptionAndModifiedAt()
+    {
+        var userId = await SeedUser("Old description");
+        var service = CreateService();
+
+        var result = await service.UpdateSelfUser(new UpdateSelfUserParams
+        {
+            UserInformation = CreateUserInformation(userId),
+            Description = Optional<string?>.Some("New description")
+        });
+
+        Assert.That(result.IsSuccess, Is.True);
+        var user = await _dbContext.Users.AsNoTracking().SingleAsync(x => x.Id == userId);
+        Assert.That(user.Description, Is.EqualTo("New description"));
+        Assert.That(user.ModifiedAt, Is.EqualTo(_timeProvider.GetUtcNow()));
+    }
+
+    [Test]
+    public async Task UpdateSelfUser_DescriptionNull_ClearsDescription()
+    {
+        var userId = await SeedUser("Old description");
+        var service = CreateService();
+
+        var result = await service.UpdateSelfUser(new UpdateSelfUserParams
+        {
+            UserInformation = CreateUserInformation(userId),
+            Description = Optional<string?>.Some(null)
+        });
+
+        Assert.That(result.IsSuccess, Is.True);
+        var user = await _dbContext.Users.AsNoTracking().SingleAsync(x => x.Id == userId);
+        Assert.That(user.Description, Is.Null);
+        Assert.That(user.ModifiedAt, Is.EqualTo(_timeProvider.GetUtcNow()));
+    }
+
+    [Test]
+    public async Task UpdateSelfUser_DescriptionOmitted_DoesNotModifyUser()
+    {
+        var userId = await SeedUser("Old description");
+        var service = CreateService();
+
+        var result = await service.UpdateSelfUser(new UpdateSelfUserParams
+        {
+            UserInformation = CreateUserInformation(userId)
+        });
+
+        Assert.That(result.IsSuccess, Is.True);
+        var user = await _dbContext.Users.AsNoTracking().SingleAsync(x => x.Id == userId);
+        Assert.That(user.Description, Is.EqualTo("Old description"));
+        Assert.That(user.ModifiedAt, Is.Null);
+    }
+
+    [Test]
+    public async Task UpdateSelfUser_SameDescription_DoesNotModifyUser()
+    {
+        var userId = await SeedUser("Old description");
+        var service = CreateService();
+
+        var result = await service.UpdateSelfUser(new UpdateSelfUserParams
+        {
+            UserInformation = CreateUserInformation(userId),
+            Description = Optional<string?>.Some("Old description")
+        });
+
+        Assert.That(result.IsSuccess, Is.True);
+        var user = await _dbContext.Users.AsNoTracking().SingleAsync(x => x.Id == userId);
+        Assert.That(user.Description, Is.EqualTo("Old description"));
+        Assert.That(user.ModifiedAt, Is.Null);
+    }
+
+    [Test]
+    public async Task UpdateSelfUser_UserDoesNotExist_ReturnsUserNotFound()
+    {
+        var service = CreateService();
+
+        var result = await service.UpdateSelfUser(new UpdateSelfUserParams
+        {
+            UserInformation = CreateUserInformation(Guid.NewGuid()),
+            Description = Optional<string?>.Some("New description")
+        });
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(UsersError.UserNotFound));
+        _logger.ReceivedLog(LogLevel.Information, "Cannot find user.");
+    }
+
+    private async Task<Guid> SeedUser(string? description)
+    {
+        var userId = Guid.NewGuid();
+        const string username = "testuser";
+        _dbContext.Users.Add(new User
+        {
+            Id = userId,
+            CreatedAt = DateTimeOffset.UtcNow,
+            DateOfBirth = new DateOnly(1995, 3, 14),
+            Description = description,
+            Email = "test@example.com",
+            PasswordHash = "password-hash",
+            SecurityStamp = "test-security-stamp",
+            UserStatus = UserStatus.Active,
+            Username = username,
+            NormalizedUsername = username.ToLowerInvariant()
+        });
+        await _dbContext.SaveChangesAsync();
+        _dbContext.ChangeTracker.Clear();
+        return userId;
+    }
+
     private UsersService CreateService()
     {
-        return new UsersService(_logger, _dbContext);
+        return new UsersService(_logger, _dbContext, _timeProvider);
     }
 
     private static UserInformationToken CreateUserInformation(Guid userId)
