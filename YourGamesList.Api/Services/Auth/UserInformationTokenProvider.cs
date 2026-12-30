@@ -8,12 +8,14 @@ using YourGamesList.Api.Services.Auth.Options;
 
 namespace YourGamesList.Api.Services.Auth;
 
+public record IssuedToken(string Token, DateTimeOffset ExpiresAt);
+
 public interface ITokenProvider
 {
     /// <summary>
     /// Creates an authentication token for a user.
     /// </summary>
-    string CreateToken(string normalizedUsername, Guid userId, string securityStamp);
+    IssuedToken CreateToken(string normalizedUsername, Guid userId, string securityStamp);
 }
 
 public class UserInformationTokenProvider : ITokenProvider
@@ -27,13 +29,15 @@ public class UserInformationTokenProvider : ITokenProvider
         _timeProvider = timeProvider;
     }
 
-    public string CreateToken(string normalizedUsername, Guid userId, string securityStamp)
+    public IssuedToken CreateToken(string normalizedUsername, Guid userId, string securityStamp)
     {
         var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.Value.JwtSecret));
 
         var credentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256);
 
-        var time = _timeProvider.GetUtcNow().UtcDateTime;
+        // JWT timestamps use whole Unix seconds.
+        var now = DateTimeOffset.FromUnixTimeSeconds(_timeProvider.GetUtcNow().ToUnixTimeSeconds());
+        var expiresAt = now.AddMinutes(_options.Value.ExpirationInMinutes);
         var tokenDescriptor = new SecurityTokenDescriptor()
         {
             Subject = new ClaimsIdentity(
@@ -44,8 +48,8 @@ public class UserInformationTokenProvider : ITokenProvider
                     new Claim(JwtRegisteredClaimNames.Aud, _options.Value.Audience),
                 ]
             ),
-            NotBefore = time,
-            Expires = time.AddMinutes(_options.Value.ExpirationInMinutes),
+            NotBefore = now.UtcDateTime,
+            Expires = expiresAt.UtcDateTime,
             SigningCredentials = credentials,
             Issuer = _options.Value.Issuer,
             Audience = _options.Value.Audience
@@ -54,6 +58,6 @@ public class UserInformationTokenProvider : ITokenProvider
         var handler = new JsonWebTokenHandler();
         var token = handler.CreateToken(tokenDescriptor);
 
-        return token;
+        return new IssuedToken(token, expiresAt);
     }
 }

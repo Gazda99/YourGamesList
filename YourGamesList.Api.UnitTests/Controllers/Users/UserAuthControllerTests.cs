@@ -119,8 +119,8 @@ public class UserAuthControllerTests
     {
         //ARRANGE
         var request = _fixture.Create<UserLoginRequest>();
-        const string token = "sample_jwt_token";
-        var serviceResult = CombinedResult<string, UserAuthError>.Success(token);
+        var token = _fixture.Create<IssuedToken>();
+        var serviceResult = CombinedResult<IssuedToken, UserAuthError>.Success(token);
 
         _userManagerService.Login(Arg.Any<UserLoginParams>()).Returns(serviceResult);
 
@@ -136,7 +136,8 @@ public class UserAuthControllerTests
 
         var responseBody = objectResult.Value as AuthLoginResponse;
         Assert.That(responseBody, Is.Not.Null);
-        Assert.That(responseBody.Token, Is.EqualTo(token));
+        Assert.That(responseBody.Token, Is.EqualTo(token.Token));
+        Assert.That(responseBody.ExpiresAt, Is.EqualTo(token.ExpiresAt));
         _logger.ReceivedLog(LogLevel.Information, $"Requested to login user {request.Body.Username}");
     }
 
@@ -146,7 +147,7 @@ public class UserAuthControllerTests
     {
         //ARRANGE
         var request = _fixture.Create<UserLoginRequest>();
-        var serviceResult = CombinedResult<string, UserAuthError>.Failure(userAuthError);
+        var serviceResult = CombinedResult<IssuedToken, UserAuthError>.Failure(userAuthError);
 
         _userManagerService.Login(Arg.Any<UserLoginParams>()).Returns(serviceResult);
 
@@ -168,7 +169,7 @@ public class UserAuthControllerTests
     {
         //ARRANGE
         var request = _fixture.Create<UserLoginRequest>();
-        var serviceResult = CombinedResult<string, UserAuthError>.Failure(userAuthError);
+        var serviceResult = CombinedResult<IssuedToken, UserAuthError>.Failure(userAuthError);
         var error = _fixture.Create<Error>();
         _domainErrorMapper.Map(userAuthError).Returns(error);
 
@@ -195,7 +196,7 @@ public class UserAuthControllerTests
     {
         //ARRANGE
         var request = _fixture.Create<UserLoginRequest>();
-        var serviceResult = CombinedResult<string, UserAuthError>.Failure(UserAuthError.InvalidEmail);
+        var serviceResult = CombinedResult<IssuedToken, UserAuthError>.Failure(UserAuthError.InvalidEmail);
 
         _userManagerService.Login(Arg.Any<UserLoginParams>()).Returns(serviceResult);
 
@@ -333,8 +334,8 @@ public class UserAuthControllerTests
     {
         //ARRANGE
         var request = _fixture.Create<UserChangePasswordRequest>();
-        const string newToken = "new_jwt_token";
-        var serviceResult = CombinedResult<string, UserAuthError>.Success(newToken);
+        var newToken = _fixture.Create<IssuedToken>();
+        var serviceResult = CombinedResult<IssuedToken, UserAuthError>.Success(newToken);
 
         _userManagerService.ChangePassword(Arg.Any<ChangePasswordParams>()).Returns(serviceResult);
 
@@ -349,7 +350,8 @@ public class UserAuthControllerTests
         Assert.That(objectResult.StatusCode, Is.EqualTo(StatusCodes.Status200OK));
         var response = objectResult.Value as AuthLoginResponse;
         Assert.That(response, Is.Not.Null);
-        Assert.That(response.Token, Is.EqualTo(newToken));
+        Assert.That(response.Token, Is.EqualTo(newToken.Token));
+        Assert.That(response.ExpiresAt, Is.EqualTo(newToken.ExpiresAt));
         await _userManagerService.Received(1).ChangePassword(Arg.Is<ChangePasswordParams>(p =>
             p.UserInformation == request.UserInformation &&
             p.CurrentPassword == request.Body.CurrentPassword &&
@@ -365,7 +367,7 @@ public class UserAuthControllerTests
     {
         //ARRANGE
         var request = _fixture.Create<UserChangePasswordRequest>();
-        var serviceResult = CombinedResult<string, UserAuthError>.Failure(authError);
+        var serviceResult = CombinedResult<IssuedToken, UserAuthError>.Failure(authError);
 
         _userManagerService.ChangePassword(Arg.Any<ChangePasswordParams>()).Returns(serviceResult);
 
