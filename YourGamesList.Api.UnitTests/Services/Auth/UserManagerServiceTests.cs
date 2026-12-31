@@ -222,7 +222,7 @@ public class UserManagerServiceTests
         const string username = "testuser";
         const string password = "correct_password";
         const string hashedPassword = "hashed_password";
-        const string expectedToken = "jwt_token_sample";
+        var expectedToken = new IssuedToken("jwt_token_sample", now.AddHours(2));
 
         var userId = Guid.NewGuid();
         var user = CreateUser(id: userId, username: username, passwordHash: hashedPassword, status: UserStatus.Active);
@@ -261,7 +261,7 @@ public class UserManagerServiceTests
         const string storedUsername = "TestUser";
         const string password = "correct_password";
         const string hashedPassword = "hashed_password";
-        const string expectedToken = "jwt_token_sample";
+        var expectedToken = new IssuedToken("jwt_token_sample", _timeProvider.GetUtcNow().AddHours(2));
         const string normalizedUsername = "testuser";
 
         var userId = Guid.NewGuid();
@@ -1124,7 +1124,7 @@ public class UserManagerServiceTests
 
         const string oldHash = "old_hash";
         const string newHash = "new_hash";
-        const string expectedToken = "new_jwt_token";
+        var expectedToken = new IssuedToken("new_jwt_token", now.AddHours(2));
         var user = CreateUser(username: "TestUser", passwordHash: oldHash);
         await _dbContext.Users.AddAsync(user);
         await _dbContext.SaveChangesAsync();

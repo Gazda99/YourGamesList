@@ -22,9 +22,9 @@ public interface IUserManagerService
     Task<CombinedResult<Guid, UserAuthError>> Register(UserRegisterParams userRegisterParams);
 
     /// <summary>
-    /// Authenticates a user and returns a token.
+    /// Authenticates a user and returns a token and its expiration.
     /// </summary>
-    Task<CombinedResult<string, UserAuthError>> Login(UserLoginParams userLoginParams);
+    Task<CombinedResult<IssuedToken, UserAuthError>> Login(UserLoginParams userLoginParams);
 
     /// <summary>
     /// Deletes a user account.
@@ -39,7 +39,7 @@ public interface IUserManagerService
     /// <summary>
     /// Changes the password of the authenticated user, rotates their security stamp (invalidating previously issued tokens) and returns a fresh token.
     /// </summary>
-    Task<CombinedResult<string, UserAuthError>> ChangePassword(ChangePasswordParams changePasswordParams);
+    Task<CombinedResult<IssuedToken, UserAuthError>> ChangePassword(ChangePasswordParams changePasswordParams);
 }
 
 public class UserManagerService : IUserManagerService
@@ -76,7 +76,7 @@ public class UserManagerService : IUserManagerService
         _yglDbContext = yglDbContext;
     }
 
-    public async Task<CombinedResult<string, UserAuthError>> Login(UserLoginParams userLoginParams)
+    public async Task<CombinedResult<IssuedToken, UserAuthError>> Login(UserLoginParams userLoginParams)
     {
         var normalizedUsername = userLoginParams.Username.ToLowerInvariant();
         var user = await _yglDbContext.Users.FirstOrDefaultAsync(u => u.NormalizedUsername == normalizedUsername);
@@ -84,7 +84,7 @@ public class UserManagerService : IUserManagerService
         if (user == null)
         {
             _logger.LogInformation("Not user found.");
-            return CombinedResult<string, UserAuthError>.Failure(UserAuthError.NoUserFound);
+            return CombinedResult<IssuedToken, UserAuthError>.Failure(UserAuthError.NoUserFound);
         }
 
         var hashedPassword = user.PasswordHash;
@@ -93,20 +93,20 @@ public class UserManagerService : IUserManagerService
         if (!passwordMatch)
         {
             _logger.LogInformation("Password does not match.");
-            return CombinedResult<string, UserAuthError>.Failure(UserAuthError.UnauthorizedUser);
+            return CombinedResult<IssuedToken, UserAuthError>.Failure(UserAuthError.UnauthorizedUser);
         }
 
         // Status is checked only after the password, so it is not revealed to callers who don't know the credentials.
         if (user.UserStatus == UserStatus.Pending)
         {
             _logger.LogInformation("User status is {UserStatus}.", nameof(UserStatus.Pending));
-            return CombinedResult<string, UserAuthError>.Failure(UserAuthError.UserNotActiveEmailActivation);
+            return CombinedResult<IssuedToken, UserAuthError>.Failure(UserAuthError.UserNotActiveEmailActivation);
         }
 
         if (user.UserStatus != UserStatus.Active)
         {
             _logger.LogInformation("User status is {UserStatus}. Login is not allowed.", user.UserStatus);
-            return CombinedResult<string, UserAuthError>.Failure(UserAuthError.UserNotActive);
+            return CombinedResult<IssuedToken, UserAuthError>.Failure(UserAuthError.UserNotActive);
         }
 
         var newToken = _tokenProvider.CreateToken(user.NormalizedUsername, user.Id, user.SecurityStamp);
@@ -116,7 +116,7 @@ public class UserManagerService : IUserManagerService
         user.LastLoginDate = now;
         await _yglDbContext.SaveChangesAsync();
 
-        return CombinedResult<string, UserAuthError>.Success(newToken);
+        return CombinedResult<IssuedToken, UserAuthError>.Success(newToken);
     }
 
     public async Task<CombinedResult<Guid, UserAuthError>> Register(UserRegisterParams userRegisterParams)
@@ -347,7 +347,7 @@ public class UserManagerService : IUserManagerService
         return ErrorResult<UserAuthError>.Success();
     }
 
-    public async Task<CombinedResult<string, UserAuthError>> ChangePassword(ChangePasswordParams changePasswordParams)
+    public async Task<CombinedResult<IssuedToken, UserAuthError>> ChangePassword(ChangePasswordParams changePasswordParams)
     {
         var userId = changePasswordParams.UserInformation.UserId;
         var user = await _yglDbContext.Users.FirstOrDefaultAsync(u => u.Id == userId);
@@ -355,21 +355,21 @@ public class UserManagerService : IUserManagerService
         if (user == null)
         {
             _logger.LogInformation("Not user found.");
-            return CombinedResult<string, UserAuthError>.Failure(UserAuthError.NoUserFound);
+            return CombinedResult<IssuedToken, UserAuthError>.Failure(UserAuthError.NoUserFound);
         }
 
         var passwordMatch = _passwordHasher.VerifyHashedPassword(changePasswordParams.CurrentPassword, user.PasswordHash);
         if (!passwordMatch)
         {
             _logger.LogInformation("Current password does not match.");
-            return CombinedResult<string, UserAuthError>.Failure(UserAuthError.UnauthorizedUser);
+            return CombinedResult<IssuedToken, UserAuthError>.Failure(UserAuthError.UnauthorizedUser);
         }
 
         var newHashedPassword = _passwordHasher.HashPassword(changePasswordParams.NewPassword);
         if (newHashedPassword.IsFailure)
         {
             _logger.LogError("Hashing of new password failed.");
-            return CombinedResult<string, UserAuthError>.Failure(UserAuthError.InternalServerError);
+            return CombinedResult<IssuedToken, UserAuthError>.Failure(UserAuthError.InternalServerError);
         }
 
         user.PasswordHash = newHashedPassword.Value;
@@ -379,7 +379,7 @@ public class UserManagerService : IUserManagerService
         _logger.LogInformation("Password changed for user {UserId}. Previously issued tokens are now invalid.", user.Id);
 
         var newToken = _tokenProvider.CreateToken(user.NormalizedUsername, user.Id, user.SecurityStamp);
-        return CombinedResult<string, UserAuthError>.Success(newToken);
+        return CombinedResult<IssuedToken, UserAuthError>.Success(newToken);
     }
 
     private static string NewSecurityStamp()

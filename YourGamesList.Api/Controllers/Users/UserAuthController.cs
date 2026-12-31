@@ -101,11 +101,7 @@ public class UserAuthController : YourGamesListBaseController
         }
         else
         {
-            var response = new AuthLoginResponse()
-            {
-                Token = result.Value
-            };
-            return Result(StatusCodes.Status200OK, response);
+            return TokenResponse(result.Value);
         }
     }
 
@@ -183,12 +179,17 @@ public class UserAuthController : YourGamesListBaseController
         }
         else
         {
-            var response = new AuthLoginResponse()
-            {
-                Token = result.Value
-            };
-            return Result(StatusCodes.Status200OK, response);
+            return TokenResponse(result.Value);
         }
+    }
+
+    private IActionResult TokenResponse(IssuedToken issuedToken)
+    {
+        return Result(StatusCodes.Status200OK, new AuthLoginResponse
+        {
+            Token = issuedToken.Token,
+            ExpiresAt = issuedToken.ExpiresAt.ToUnixTimeSeconds()
+        });
     }
 
     [HttpPost("confirmEmail")]

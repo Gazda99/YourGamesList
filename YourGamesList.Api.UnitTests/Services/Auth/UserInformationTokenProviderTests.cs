@@ -35,7 +35,7 @@ public class UserInformationTokenProviderTests
             ExpirationInMinutes = 30
         };
         _options.Value.Returns(options);
-        var now = DateTimeOffset.UtcNow;
+        var now = new DateTimeOffset(2026, 12, 30, 10, 15, 42, 987, TimeSpan.Zero);
         var validFrom = now.ToUnixTimeSeconds();
         var validTo = validFrom + options.ExpirationInMinutes * 60;
         _timeProvider.SetUtcNow(now);
@@ -46,8 +46,8 @@ public class UserInformationTokenProviderTests
         var tokenProvider = new UserInformationTokenProvider(_options, _timeProvider);
 
         //ACT
-        var rawToken = tokenProvider.CreateToken(normalizedUsername, userId, securityStamp);
-        var token = handler.ReadJsonWebToken(rawToken);
+        var issuedToken = tokenProvider.CreateToken(normalizedUsername, userId, securityStamp);
+        var token = handler.ReadJsonWebToken(issuedToken.Token);
 
         //ASSERT
         Assert.That(token.Claims.Single(x => x.Type == "sub").Value, Is.EqualTo(normalizedUsername));
@@ -56,7 +56,9 @@ public class UserInformationTokenProviderTests
         Assert.That(token.Issuer, Is.EqualTo(options.Issuer));
         Assert.That(token.Audiences, Does.Contain(options.Audience));
         Assert.That(token.Alg, Is.EqualTo(SecurityAlgorithms.HmacSha256));
+        Assert.That(((DateTimeOffset) token.IssuedAt).ToUnixTimeSeconds(), Is.EqualTo(validFrom));
         Assert.That(((DateTimeOffset) token.ValidFrom).ToUnixTimeSeconds(), Is.EqualTo(validFrom));
         Assert.That(((DateTimeOffset) token.ValidTo).ToUnixTimeSeconds(), Is.EqualTo(validTo));
+        Assert.That(issuedToken.ExpiresAt.ToUnixTimeSeconds(), Is.EqualTo(validTo));
     }
 }
